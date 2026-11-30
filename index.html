@@ -3,134 +3,295 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>简历模板</title>
-<link rel="stylesheet" href="style.css">
+<title>AutoJianli · 高自由度简历工作台</title>
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
 <div class="app">
-  <!-- ============ 左侧：填写区 ============ -->
+  <!-- ============ 左侧：工作台 ============ -->
   <aside class="editor">
     <header class="editor-header">
-      <h1>简历内容</h1>
-      <p class="hint">只改这里的文字，右侧实时预览</p>
+      <div class="brand-row">
+        <div>
+          <h1>简历工作台</h1>
+          <p class="hint">不想展示的内容点「隐藏」即可，无需删空文字</p>
+        </div>
+        <button type="button" class="save-pill" id="btn-save-status" title="点击打开备份与历史时光机">
+          <span class="save-dot"></span>
+          <span id="save-status-text">已自动备份</span>
+        </button>
+      </div>
+
+      <!-- 多版本切换栏 -->
       <div class="version-bar">
-        <select id="version-select"></select>
-        <button class="btn mini" id="btn-ver-new">新建</button>
-        <button class="btn mini" id="btn-ver-copy">复制</button>
-        <button class="btn mini" id="btn-ver-rename">改名</button>
-        <button class="btn mini" id="btn-ver-del">删除</button>
+        <select id="version-select" title="切换简历版本"></select>
+        <button type="button" class="btn mini" id="btn-ver-new" title="新建版本">新建</button>
+        <button type="button" class="btn mini" id="btn-ver-copy" title="复制当前版本">复制</button>
+        <button type="button" class="btn mini" id="btn-ver-rename" title="重命名当前版本">改名</button>
+        <button type="button" class="btn mini danger-hover" id="btn-ver-del" title="删除当前版本">删除</button>
       </div>
+
+      <!-- 顶部快捷操作栏 -->
       <div class="toolbar">
-        <button id="btn-print" class="btn primary">打印 / 导出 PDF</button>
-        <button id="btn-export" class="btn">导出数据</button>
-        <button id="btn-import" class="btn">导入数据</button>
-        <input type="file" id="file-import" accept=".json" hidden>
+        <button type="button" id="btn-undo" class="btn icon-btn" title="撤销上一步修改 (Ctrl+Z)" disabled>↶ 撤销</button>
+        <button type="button" id="btn-redo" class="btn icon-btn" title="重做 (Ctrl+Y)" disabled>↷ 重做</button>
+        <button type="button" id="btn-quick-snap" class="btn" title="立即保存一个带名称的历史还原点">存快照</button>
+        <button type="button" id="btn-print" class="btn primary">打印 / 导出 PDF</button>
       </div>
-      <div class="theme-row" id="theme-row">
-        <div class="theme-label">模板风格</div>
-        <!-- 主题按钮由 app.js 生成 -->
-      </div>
-      <div class="module-panel" id="module-panel">
-        <div class="module-label">模块管理 · 调整顺序（双栏主题可分栏）</div>
-        <!-- 行由 app.js 渲染 -->
-      </div>
+
+      <!-- 三大功能导航 Tab -->
+      <nav class="main-tabs" id="main-tabs">
+        <button type="button" class="tab-btn active" data-tab="content">📝 内容填写</button>
+        <button type="button" class="tab-btn" data-tab="design">🎨 自由排版</button>
+        <button type="button" class="tab-btn" data-tab="backup">🛡️ 备份中心 <span class="snap-count" id="snap-count">0</span></button>
+      </nav>
     </header>
 
-    <!-- 基本信息 -->
-    <section class="group">
-      <h2>基本信息</h2>
-      <div class="photo-row">
-        <div class="photo-thumb-wrap">
-          <img id="photo-thumb" alt="照片" hidden>
-          <div id="photo-empty" class="photo-empty">无照片</div>
+    <!-- ==================== TAB 1: 内容填写 ==================== -->
+    <div class="tab-pane active" id="pane-content">
+      <!-- 基本信息（固定在头部，每个字段均可单独开关显隐） -->
+      <section class="group">
+        <div class="group-head">
+          <h2>基本信息 <small>（点右侧按钮可单独隐藏某项）</small></h2>
         </div>
-        <div class="photo-btns">
-          <button type="button" class="btn mini" id="btn-photo">上传照片</button>
-          <button type="button" class="btn mini" id="btn-photo-remove">移除照片</button>
-          <p class="photo-hint">证件照或职业照均可，<br>自动压缩存储，可留空</p>
+
+        <div class="photo-row" id="photo-row-box">
+          <div class="photo-thumb-wrap">
+            <img id="photo-thumb" alt="照片" hidden>
+            <div id="photo-empty" class="photo-empty">无照片</div>
+          </div>
+          <div class="photo-btns">
+            <div class="photo-btn-line">
+              <button type="button" class="btn mini" id="btn-photo">上传照片</button>
+              <button type="button" class="btn mini vis-btn" id="btn-photo-vis" title="不删照片，仅在当前简历中隐藏/显示">👁 显示中</button>
+              <button type="button" class="btn mini danger-hover" id="btn-photo-remove">清除原图</button>
+            </div>
+            <p class="photo-hint">不想放照片点「显示中/已隐藏」即可，原图会保留不丢失</p>
+          </div>
+          <input type="file" id="photo-file" accept="image/*" hidden>
         </div>
-        <input type="file" id="photo-file" accept="image/*" hidden>
+
+        <div class="field-row">
+          <label><span>姓名</span> <input type="text" data-field="profile.name" placeholder="你的姓名"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="name" title="显示/隐藏姓名"></button>
+        </div>
+        <div class="field-row">
+          <label><span>求职意向</span> <input type="text" data-field="title" placeholder="如：高级前端开发工程师（随版本独立）"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="title" title="显示/隐藏求职意向"></button>
+        </div>
+        <div class="field-row">
+          <label><span>电话</span> <input type="text" data-field="profile.phone" placeholder="手机号码"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="phone" title="显示/隐藏电话"></button>
+        </div>
+        <div class="field-row">
+          <label><span>邮箱</span> <input type="text" data-field="profile.email" placeholder="电子邮箱"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="email" title="显示/隐藏邮箱"></button>
+        </div>
+        <div class="field-row">
+          <label><span>城市</span> <input type="text" data-field="profile.city" placeholder="所在或意向城市"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="city" title="显示/隐藏城市"></button>
+        </div>
+        <div class="field-row">
+          <label><span>年限/学历</span> <input type="text" data-field="profile.meta" placeholder="如：3年经验 · 本科"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="meta" title="显示/隐藏年限与学历"></button>
+        </div>
+        <div class="field-row">
+          <label><span>个人主页</span> <input type="text" data-field="profile.link" placeholder="GitHub / 博客 / 作品集"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="link" title="显示/隐藏个人主页"></button>
+        </div>
+      </section>
+
+      <!-- 动态模块编辑容器：按当前模块顺序渲染，每个模块和子条目都有独立「显示/隐藏」开关、改名、排序 -->
+      <div id="dynamic-modules-editor"></div>
+
+      <!-- 添加自定义模块 -->
+      <div class="custom-mod-box">
+        <div class="custom-mod-title">+ 新增自定义模块</div>
+        <p class="custom-mod-hint">支持任意命名（如：开源贡献、科研论文、资格证书、自我评价等）</p>
+        <div class="custom-mod-btns">
+          <button type="button" class="btn" id="btn-add-mod-entries">+ 新增「经历条目型」模块</button>
+          <button type="button" class="btn" id="btn-add-mod-list">+ 新增「列表/文本型」模块</button>
+        </div>
       </div>
-      <label>姓名 <input type="text" data-field="profile.name"></label>
-      <label>电话 <input type="text" data-field="profile.phone"></label>
-      <label>邮箱 <input type="text" data-field="profile.email"></label>
-      <label>城市 <input type="text" data-field="profile.city"></label>
-      <label>工作年限 / 学历 <input type="text" data-field="profile.meta" placeholder="如：3年经验 / 本科"></label>
-      <label>个人链接 <input type="text" data-field="profile.link" placeholder="GitHub / 博客 / 作品集，可留空"></label>
-    </section>
+    </div>
 
-    <!-- 当前版本专属 -->
-    <section class="group">
-      <h2>当前版本</h2>
-      <label>求职意向 <input type="text" data-field="title" placeholder="如：前端开发工程师"></label>
-    </section>
+    <!-- ==================== TAB 2: 自由排版 ==================== -->
+    <div class="tab-pane" id="pane-design">
+      <!-- 1. 基础模板选择 -->
+      <div class="panel-card">
+        <div class="panel-head">
+          <span class="panel-title">基础模板骨架（8 款）</span>
+          <div class="density-switch" id="density-switch" title="一键预设疏密">
+            <button type="button" data-density="compact">紧凑</button>
+            <button type="button" data-density="normal">标准</button>
+            <button type="button" data-density="loose">舒展</button>
+          </div>
+        </div>
+        <div class="theme-grid" id="theme-row"></div>
+      </div>
 
-    <!-- 工作经历 -->
-    <section class="group">
-      <h2>工作经历</h2>
-      <div id="list-work"></div>
-      <button class="btn add" data-add="work">+ 添加工作经历</button>
-    </section>
+      <!-- 2. 深度自由参数调节 -->
+      <div class="panel-card">
+        <div class="panel-head">
+          <span class="panel-title">高自由度微调（精准控一页纸）</span>
+          <button type="button" class="btn mini" id="btn-reset-style">恢复模板默认</button>
+        </div>
 
-    <!-- 实习经历 -->
-    <section class="group">
-      <h2>实习经历</h2>
-      <div id="list-intern"></div>
-      <button class="btn add" data-add="intern">+ 添加实习经历</button>
-    </section>
+        <!-- 主题色自定义 -->
+        <div class="ctrl-block">
+          <div class="ctrl-label-row">
+            <span>自定义主题色</span>
+            <button type="button" class="btn icon-mini" id="btn-clear-color" title="恢复模板默认配色">默认色</button>
+          </div>
+          <div class="color-row" id="color-swatches">
+            <button type="button" class="swatch" data-color="#2563eb" style="background:#2563eb" title="科技钴蓝"></button>
+            <button type="button" class="swatch" data-color="#0f2942" style="background:#0f2942" title="深海藏青"></button>
+            <button type="button" class="swatch" data-color="#111827" style="background:#111827" title="极简曜黑"></button>
+            <button type="button" class="swatch" data-color="#0f766e" style="background:#0f766e" title="北欧松绿"></button>
+            <button type="button" class="swatch" data-color="#4f46e5" style="background:#4f46e5" title="极光靛紫"></button>
+            <button type="button" class="swatch" data-color="#c2410c" style="background:#c2410c" title="暖调赤陶"></button>
+            <button type="button" class="swatch" data-color="#881337" style="background:#881337" title="学院绛红"></button>
+            <button type="button" class="swatch" data-color="#334155" style="background:#334155" title="高级岩灰"></button>
+            <label class="color-picker-wrap" title="任意取色">
+              <input type="color" id="custom-color-input" value="#2563eb">
+              <span>自选</span>
+            </label>
+          </div>
+        </div>
 
-    <!-- 项目经历 -->
-    <section class="group">
-      <h2>项目经历</h2>
-      <div id="list-project"></div>
-      <button class="btn add" data-add="project">+ 添加项目经历</button>
-    </section>
+        <!-- 滑块组 -->
+        <div class="slider-grid">
+          <div class="slider-row">
+            <div class="slider-head"><span>正文字号</span><em id="val-fontSize">12.8px</em></div>
+            <input type="range" id="rng-fontSize" min="11" max="15" step="0.2">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>正文行高</span><em id="val-lineHeight">1.64</em></div>
+            <input type="range" id="rng-lineHeight" min="1.35" max="1.95" step="0.03">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>上下页边距</span><em id="val-padY">13mm</em></div>
+            <input type="range" id="rng-padY" min="7" max="22" step="0.5">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>左右页边距</span><em id="val-padX">15mm</em></div>
+            <input type="range" id="rng-padX" min="8" max="24" step="0.5">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>模块间距</span><em id="val-secGap">13px</em></div>
+            <input type="range" id="rng-secGap" min="6" max="26" step="1">
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>条目间距</span><em id="val-entryGap">9px</em></div>
+            <input type="range" id="rng-entryGap" min="4" max="20" step="1">
+          </div>
+          <div class="slider-row full-span" id="side-width-row">
+            <div class="slider-head"><span>双栏侧边栏宽度</span><em id="val-sideWidth">68mm</em></div>
+            <input type="range" id="rng-sideWidth" min="52" max="86" step="1">
+          </div>
+        </div>
 
-    <!-- 校园经历 -->
-    <section class="group">
-      <h2>校园经历</h2>
-      <div id="list-campus"></div>
-      <button class="btn add" data-add="campus">+ 添加校园经历</button>
-    </section>
+        <!-- 细节元素开关 -->
+        <div class="toggle-grid">
+          <label class="switch-item">
+            <input type="checkbox" id="chk-showIcons" checked>
+            <span>联系方式图标</span>
+          </label>
+          <label class="switch-item">
+            <input type="checkbox" id="chk-showEn" checked>
+            <span>模块英文副标题</span>
+          </label>
+          <label class="switch-item">
+            <input type="checkbox" id="chk-pillTags" checked>
+            <span>技术栈胶囊样式</span>
+          </label>
+          <label class="switch-item">
+            <input type="checkbox" id="chk-boldOrg" checked>
+            <span>经历时间线装饰（极光）</span>
+          </label>
+        </div>
 
-    <!-- 教育背景 -->
-    <section class="group">
-      <h2>教育背景</h2>
-      <div id="list-education"></div>
-      <button class="btn add" data-add="education">+ 添加教育背景</button>
-    </section>
+        <!-- 照片尺寸与圆角 -->
+        <div class="ctrl-block" style="margin-top:10px">
+          <div class="ctrl-label-row">
+            <span>证件照样式</span>
+            <div class="seg-mini" id="photo-shape-seg">
+              <button type="button" data-shape="rect">直角</button>
+              <button type="button" data-shape="round" class="active">圆角</button>
+              <button type="button" data-shape="circle">圆形</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
-    <!-- 荣誉奖项 -->
-    <section class="group">
-      <h2>荣誉奖项 <small>（一行一条）</small></h2>
-      <label class="block">
-        <textarea data-field="honors" rows="4" placeholder="一行一条，如：2023 全国大学生数学建模竞赛 国家一等奖"></textarea>
-      </label>
-    </section>
+      <!-- 3. 模块总览：显隐开关 + 排序 + 主/侧栏分配 -->
+      <div class="panel-card">
+        <div class="panel-head">
+          <span class="panel-title">模块显隐、排序与分栏总览</span>
+          <span class="panel-sub" id="module-sub">点眼睛可直接隐藏模块</span>
+        </div>
+        <div class="module-panel" id="module-panel"></div>
+      </div>
+    </div>
 
-    <!-- 专业技能 -->
-    <section class="group">
-      <h2>专业技能</h2>
-      <div id="list-skill"></div>
-      <button class="btn add" data-add="skill">+ 添加技能条目</button>
-    </section>
+    <!-- ==================== TAB 3: 备份与防丢中心 ==================== -->
+    <div class="tab-pane" id="pane-backup">
+      <!-- 存储健康状态 -->
+      <div class="panel-card safety-banner">
+        <div class="safety-title">🛡️ 双引擎实时防丢保护已开启</div>
+        <p class="safety-desc">
+          你的每一次输入都会实时同步写入浏览器 <b>LocalStorage</b> 与大容量 <b>IndexedDB</b> 数据库，并在导入、删除、重置前自动生成历史保护快照。
+        </p>
+        <div class="safety-stats" id="safety-stats"></div>
+      </div>
 
-    <!-- 个人优势 -->
-    <section class="group">
-      <h2>个人优势 <small>（可留空，留空则不显示）</small></h2>
-      <label class="block">
-        <textarea data-field="summary" rows="4" placeholder="2-3 句话概括你的核心竞争力"></textarea>
-      </label>
-    </section>
+      <!-- 本地硬盘文件直连同步 + JSON 导入导出 -->
+      <div class="panel-card">
+        <div class="panel-head">
+          <span class="panel-title">本地硬盘备份与迁移</span>
+        </div>
+        <p class="backup-tip">
+          强烈建议绑定一个电脑本地的 <code>.json</code> 文件：绑定后每次修改都会自动写入你电脑硬盘，即使清空浏览器缓存也绝不丢失！
+        </p>
+        <div class="backup-actions">
+          <button type="button" class="btn primary" id="btn-link-file">🔗 关联本地硬盘文件（实时自动写入）</button>
+          <div class="linked-status" id="linked-file-status" hidden></div>
+          <div class="backup-btn-row">
+            <button type="button" class="btn" id="btn-export">⬇️ 下载全量备份 (.json)</button>
+            <button type="button" class="btn" id="btn-import">⬆️ 导入备份 (.json)</button>
+          </div>
+          <input type="file" id="file-import" accept=".json" hidden>
+        </div>
+      </div>
+
+      <!-- 历史快照时光机 -->
+      <div class="panel-card">
+        <div class="panel-head">
+          <span class="panel-title">历史快照时光机（随时回档）</span>
+          <button type="button" class="btn mini" id="btn-create-snap">+ 手动存快照</button>
+        </div>
+        <p class="backup-tip">系统会自动记录关键编辑节点；恢复任意旧快照前，也会先把当前状态自动存一份，放心回档。</p>
+        <div class="snap-list" id="snap-list"></div>
+      </div>
+    </div>
   </aside>
 
   <!-- ============ 右侧：预览区 ============ -->
-  <main class="preview-wrap">
-    <div class="page" id="resume"></div>
+  <main class="preview-wrap" id="preview-wrap">
+    <div class="preview-hud" id="preview-hud">
+      <span class="hud-badge" id="hud-theme">清雅大厂</span>
+      <span class="hud-sep">·</span>
+      <span class="hud-page" id="hud-page">A4 单页刚好</span>
+      <span class="hud-sep">·</span>
+      <span class="hud-zoom" id="hud-zoom">100%</span>
+    </div>
+    <div class="page-stage" id="page-stage">
+      <div class="page" id="resume"></div>
+    </div>
   </main>
 </div>
 
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
