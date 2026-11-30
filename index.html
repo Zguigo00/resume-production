@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简历模板</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <!-- ============ 左侧：填写区 ============ -->
+  <aside class="editor">
+    <header class="editor-header">
+      <h1>简历内容</h1>
+      <p class="hint">只改这里的文字，右侧实时预览</p>
+      <div class="version-bar">
+        <select id="version-select"></select>
+        <button class="btn mini" id="btn-ver-new">新建</button>
+        <button class="btn mini" id="btn-ver-copy">复制</button>
+        <button class="btn mini" id="btn-ver-rename">改名</button>
+        <button class="btn mini" id="btn-ver-del">删除</button>
+      </div>
+      <div class="toolbar">
+        <button id="btn-print" class="btn primary">打印 / 导出 PDF</button>
+        <button id="btn-export" class="btn">导出数据</button>
+        <button id="btn-import" class="btn">导入数据</button>
+        <input type="file" id="file-import" accept=".json" hidden>
+      </div>
+      <div class="theme-row" id="theme-row">
+        <div class="theme-label">模板风格</div>
+        <!-- 主题按钮由 app.js 生成 -->
+      </div>
+      <div class="module-panel" id="module-panel">
+        <div class="module-label">模块管理 · 调整顺序（双栏主题可分栏）</div>
+        <!-- 行由 app.js 渲染 -->
+      </div>
+    </header>
+
+    <!-- 基本信息 -->
+    <section class="group">
+      <h2>基本信息</h2>
+      <div class="photo-row">
+        <div class="photo-thumb-wrap">
+          <img id="photo-thumb" alt="照片" hidden>
+          <div id="photo-empty" class="photo-empty">无照片</div>
+        </div>
+        <div class="photo-btns">
+          <button type="button" class="btn mini" id="btn-photo">上传照片</button>
+          <button type="button" class="btn mini" id="btn-photo-remove">移除照片</button>
+          <p class="photo-hint">证件照或职业照均可，<br>自动压缩存储，可留空</p>
+        </div>
+        <input type="file" id="photo-file" accept="image/*" hidden>
+      </div>
+      <label>姓名 <input type="text" data-field="profile.name"></label>
+      <label>电话 <input type="text" data-field="profile.phone"></label>
+      <label>邮箱 <input type="text" data-field="profile.email"></label>
+      <label>城市 <input type="text" data-field="profile.city"></label>
+      <label>工作年限 / 学历 <input type="text" data-field="profile.meta" placeholder="如：3年经验 / 本科"></label>
+      <label>个人链接 <input type="text" data-field="profile.link" placeholder="GitHub / 博客 / 作品集，可留空"></label>
+    </section>
+
+    <!-- 当前版本专属 -->
+    <section class="group">
+      <h2>当前版本</h2>
+      <label>求职意向 <input type="text" data-field="title" placeholder="如：前端开发工程师"></label>
+    </section>
+
+    <!-- 工作经历 -->
+    <section class="group">
+      <h2>工作经历</h2>
+      <div id="list-work"></div>
+      <button class="btn add" data-add="work">+ 添加工作经历</button>
+    </section>
+
+    <!-- 实习经历 -->
+    <section class="group">
+      <h2>实习经历</h2>
+      <div id="list-intern"></div>
+      <button class="btn add" data-add="intern">+ 添加实习经历</button>
+    </section>
+
+    <!-- 项目经历 -->
+    <section class="group">
+      <h2>项目经历</h2>
+      <div id="list-project"></div>
+      <button class="btn add" data-add="project">+ 添加项目经历</button>
+    </section>
+
+    <!-- 校园经历 -->
+    <section class="group">
+      <h2>校园经历</h2>
+      <div id="list-campus"></div>
+      <button class="btn add" data-add="campus">+ 添加校园经历</button>
+    </section>
+
+    <!-- 教育背景 -->
+    <section class="group">
+      <h2>教育背景</h2>
+      <div id="list-education"></div>
+      <button class="btn add" data-add="education">+ 添加教育背景</button>
+    </section>
+
+    <!-- 荣誉奖项 -->
+    <section class="group">
+      <h2>荣誉奖项 <small>（一行一条）</small></h2>
+      <label class="block">
+        <textarea data-field="honors" rows="4" placeholder="一行一条，如：2023 全国大学生数学建模竞赛 国家一等奖"></textarea>
+      </label>
+    </section>
+
+    <!-- 专业技能 -->
+    <section class="group">
+      <h2>专业技能</h2>
+      <div id="list-skill"></div>
+      <button class="btn add" data-add="skill">+ 添加技能条目</button>
+    </section>
+
+    <!-- 个人优势 -->
+    <section class="group">
+      <h2>个人优势 <small>（可留空，留空则不显示）</small></h2>
+      <label class="block">
+        <textarea data-field="summary" rows="4" placeholder="2-3 句话概括你的核心竞争力"></textarea>
+      </label>
+    </section>
+  </aside>
+
+  <!-- ============ 右侧：预览区 ============ -->
+  <main class="preview-wrap">
+    <div class="page" id="resume"></div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
