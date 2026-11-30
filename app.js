@@ -255,12 +255,18 @@ function normalizeDataShape(rawObj) {
       if (!Array.isArray(v[k])) v[k] = [];
       v[k].forEach((it) => {
         if (typeof it.hidden !== "boolean") it.hidden = false;
+        if (!it.hide || typeof it.hide !== "object") it.hide = {};
+        if (!Array.isArray(it.extras)) it.extras = [];
+        if (!it.techMode) it.techMode = "auto";
       });
     });
     Object.values(v.customSections).forEach((cs) => {
       if (Array.isArray(cs.items)) {
         cs.items.forEach((it) => {
           if (typeof it.hidden !== "boolean") it.hidden = false;
+          if (!it.hide || typeof it.hide !== "object") it.hide = {};
+          if (!Array.isArray(it.extras)) it.extras = [];
+          if (!it.techMode) it.techMode = "auto";
         });
       }
     });
@@ -667,88 +673,103 @@ $("#btn-photo-vis").addEventListener("click", () => {
 });
 
 /* ================= 模块元数据与动态编辑器（Tab 1） ================= */
+const expandedBulletDrawers = new Set();
+
 const BUILTIN_MODULE_META = {
   summary: { title: "个人优势", en: "PROFILE", kind: "textarea", placeholder: "2-3 句话概括核心优势；选中文字可点上方「B 加粗」突出核心指标" },
   education: {
     title: "教育背景",
     en: "EDUCATION",
     kind: "list",
+    supportsExtras: true,
     addLabel: "+ 添加教育经历",
-    emptyTpl: () => ({ org: "", role: "", date: "", desc: "", hidden: false }),
+    emptyTpl: () => ({ org: "", badge: "", role: "", date: "", desc: "", descMode: "paragraph", hidden: false, hide: {}, extras: [] }),
     itemTitle: (it, i) => it.org || `教育经历 ${i + 1}`,
     fields: [
       { key: "org", label: "学校名称" },
+      { key: "badge", label: "学校标签", placeholder: "如 985 / 211 / 双一流（用 / 分隔，可隐藏）" },
       { key: "role", label: "专业 · 学历" },
       { key: "date", label: "就读时间", placeholder: "如 2019.09 - 2023.06" },
-      { key: "desc", label: "成绩 / 课程 / 荣誉", type: "textarea", rows: 2 },
+      { key: "desc", label: "成绩 / 课程 / 荣誉", type: "textarea", rows: 2, allowEduMode: true },
     ],
   },
   work: {
     title: "工作经历",
     en: "EXPERIENCE",
     kind: "list",
+    supportsExtras: true,
     addLabel: "+ 添加工作经历",
-    emptyTpl: () => ({ org: "", role: "", date: "", desc: "", hidden: false }),
+    emptyTpl: () => ({ org: "", role: "", sub: "", date: "", tech: "", techMode: "auto", desc: "", hidden: false, hide: {}, extras: [] }),
     itemTitle: (it, i) => it.org || `工作经历 ${i + 1}`,
     fields: [
       { key: "org", label: "公司名称" },
       { key: "role", label: "担任职位" },
+      { key: "sub", label: "部门 / 地点", placeholder: "如：商业化研发部 · 杭州（可留空或隐藏）" },
       { key: "date", label: "在职时间", placeholder: "如 2023.07 - 至今" },
-      { key: "desc", label: "工作业绩（每行一条）", type: "textarea", rows: 4 },
+      { key: "tech", label: "技术栈 / 标签", placeholder: "可选，用 / 分隔，如 React / Node.js", isTech: true },
+      { key: "desc", label: "工作业绩（每行一条）", type: "textarea", rows: 4, isBullets: true },
     ],
   },
   project: {
     title: "项目经历",
     en: "PROJECTS",
     kind: "list",
+    supportsExtras: true,
     addLabel: "+ 添加项目经历",
-    emptyTpl: () => ({ name: "", role: "", date: "", tech: "", desc: "", hidden: false }),
+    emptyTpl: () => ({ name: "", role: "", sub: "", date: "", tech: "", techMode: "auto", desc: "", hidden: false, hide: {}, extras: [] }),
     itemTitle: (it, i) => it.name || `项目经历 ${i + 1}`,
     fields: [
       { key: "name", label: "项目名称" },
-      { key: "role", label: "你的角色" },
-      { key: "date", label: "项目周期" },
-      { key: "tech", label: "技术栈 / 关键词", placeholder: "用 / 分隔，如 React / TypeScript / Vite" },
-      { key: "desc", label: "项目难点与成果（每行一条）", type: "textarea", rows: 4 },
+      { key: "role", label: "你的角色", placeholder: "如：前端负责人 / 独立开发" },
+      { key: "date", label: "项目时间", placeholder: "如 2024.03 - 2024.11（不想展示可点右侧隐藏）" },
+      { key: "sub", label: "项目链接/副标", placeholder: "如 github.com/xxx 或 线上地址（可留空）" },
+      { key: "tech", label: "技术栈", placeholder: "用 / 分隔，如 React / TypeScript / Vite", isTech: true },
+      { key: "desc", label: "项目难点与成果（每行一条）", type: "textarea", rows: 4, isBullets: true },
     ],
   },
   intern: {
     title: "实习经历",
     en: "INTERNSHIP",
     kind: "list",
+    supportsExtras: true,
     addLabel: "+ 添加实习经历",
-    emptyTpl: () => ({ org: "", role: "", date: "", desc: "", hidden: false }),
+    emptyTpl: () => ({ org: "", role: "", sub: "", date: "", tech: "", techMode: "auto", desc: "", hidden: false, hide: {}, extras: [] }),
     itemTitle: (it, i) => it.org || `实习经历 ${i + 1}`,
     fields: [
       { key: "org", label: "公司名称" },
       { key: "role", label: "实习岗位" },
+      { key: "sub", label: "部门 / 地点", placeholder: "如：基础架构部 · 北京（可选）" },
       { key: "date", label: "实习时间" },
-      { key: "desc", label: "实习内容（每行一条）", type: "textarea", rows: 3 },
+      { key: "tech", label: "技术栈 / 标签", placeholder: "可选，用 / 分隔", isTech: true },
+      { key: "desc", label: "实习内容（每行一条）", type: "textarea", rows: 3, isBullets: true },
     ],
   },
   campus: {
     title: "校园经历",
     en: "LEADERSHIP",
     kind: "list",
+    supportsExtras: true,
     addLabel: "+ 添加校园经历",
-    emptyTpl: () => ({ org: "", role: "", date: "", desc: "", hidden: false }),
+    emptyTpl: () => ({ org: "", role: "", sub: "", date: "", tech: "", techMode: "auto", desc: "", hidden: false, hide: {}, extras: [] }),
     itemTitle: (it, i) => it.org || `校园经历 ${i + 1}`,
     fields: [
       { key: "org", label: "组织 / 社团" },
       { key: "role", label: "担任角色" },
       { key: "date", label: "时间" },
-      { key: "desc", label: "主要事迹（每行一条）", type: "textarea", rows: 3 },
+      { key: "tech", label: "关键词标签", placeholder: "可选，用 / 分隔", isTech: true },
+      { key: "desc", label: "主要事迹（每行一条）", type: "textarea", rows: 3, isBullets: true },
     ],
   },
   skill: {
     title: "专业技能",
     en: "SKILLS",
     kind: "list",
+    supportsExtras: false,
     addLabel: "+ 添加技能分类",
-    emptyTpl: () => ({ label: "", content: "", hidden: false }),
+    emptyTpl: () => ({ label: "", content: "", hidden: false, hide: {}, extras: [] }),
     itemTitle: (it, i) => it.label || `技能分类 ${i + 1}`,
     fields: [
-      { key: "label", label: "分类名", placeholder: "如：前端核心 / 语言能力（可留空）" },
+      { key: "label", label: "分类名", placeholder: "如：前端核心 / 语言能力（可单独隐藏）" },
       { key: "content", label: "技能描述", type: "textarea", rows: 2 },
     ],
   },
@@ -792,6 +813,68 @@ function wrapBoldInTextarea(ta, onUpdate) {
   onUpdate(ta.value);
 }
 
+// 渲染「逐条要点显隐」抽屉：允许对多行文本里的每一条单独打勾/取消展示，无需删字！
+function buildBulletToggleDrawer(drawerKey, getText, setText) {
+  const wrap = document.createElement("div");
+  wrap.className = "bullet-drawer";
+  if (!expandedBulletDrawers.has(drawerKey)) {
+    wrap.hidden = true;
+    return wrap;
+  }
+
+  const rawLines = String(getText() || "").split("\n");
+  const nonEmpty = rawLines
+    .map((line, idx) => ({ line, idx }))
+    .filter((x) => x.line.trim().length > 0);
+
+  if (!nonEmpty.length) {
+    wrap.innerHTML = `<div class="bd-empty">先在下方输入多行内容，即可在这里逐条勾选要展示的要点</div>`;
+    return wrap;
+  }
+
+  const tip = document.createElement("div");
+  tip.className = "bd-tip";
+  tip.textContent = "勾选要在简历上显示的条目（取消勾选仅隐藏，原文字保留）：";
+  wrap.appendChild(tip);
+
+  nonEmpty.forEach(({ line, idx }) => {
+    const trimmed = line.trim();
+    const isOff = trimmed.startsWith("//");
+    const cleanPreview = (isOff ? trimmed.replace(/^\/\/\s*/, "") : trimmed).replace(/\*\*(.+?)\*\*/g, "$1");
+
+    const row = document.createElement("label");
+    row.className = "bd-row" + (isOff ? " is-off" : "");
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.checked = !isOff;
+    chk.addEventListener("change", () => {
+      const latestLines = String(getText() || "").split("\n");
+      const curLine = latestLines[idx] || "";
+      if (chk.checked) {
+        latestLines[idx] = curLine.replace(/^\s*\/\/\s?/, "");
+      } else if (!curLine.trim().startsWith("//")) {
+        latestLines[idx] = "// " + curLine.trimStart();
+      }
+      setText(latestLines.join("\n"));
+    });
+
+    const txt = document.createElement("span");
+    txt.textContent = cleanPreview;
+    row.appendChild(chk);
+    row.appendChild(txt);
+    wrap.appendChild(row);
+  });
+
+  return wrap;
+}
+
+const TECH_MODE_LABELS = {
+  auto: "样式:跟随全局",
+  pill: "样式:胶囊标签",
+  plain: "样式:纯文本",
+};
+const NEXT_TECH_MODE = { auto: "pill", pill: "plain", plain: "auto" };
+
 function renderDynamicModulesEditor() {
   const host = $("#dynamic-modules-editor");
   if (!host) return;
@@ -812,7 +895,6 @@ function renderDynamicModulesEditor() {
     const isCollapsed = collapsedModules.has(mod.id);
     const displayTitle = getModuleDisplayName(v, mod);
 
-    // 模块头部栏（折叠 + 标题 + 改名 + 上下移 + 显示/隐藏开关 + 自定义删除）
     const head = document.createElement("div");
     head.className = "group-head";
 
@@ -845,7 +927,6 @@ function renderDynamicModulesEditor() {
     const tools = document.createElement("div");
     tools.className = "group-tools";
 
-    // 改名按钮（所有模块皆可自由改名！）
     const renameBtn = document.createElement("button");
     renameBtn.type = "button";
     renameBtn.className = "btn icon-mini";
@@ -938,13 +1019,15 @@ function renderDynamicModulesEditor() {
     const isListKind = (meta && meta.kind === "list") || (cs && cs.type === "entries");
     if (isListKind) {
       const listArr = isCustom ? cs.items : v[mod.id];
+      const supportsExtras = isCustom ? true : Boolean(meta.supportsExtras);
       const fields = isCustom
         ? [
             { key: "org", label: "主标题", placeholder: "如：项目 / 论文 / 机构名称" },
-            { key: "role", label: "副标题 / 角色", placeholder: "如：第一作者 / 核心贡献者" },
-            { key: "date", label: "时间", placeholder: "如 2024.05" },
-            { key: "tech", label: "标签（可选）", placeholder: "用 / 分隔关键词，可留空" },
-            { key: "desc", label: "详细描述（每行一条）", type: "textarea", rows: 3 },
+            { key: "role", label: "副标题/角色", placeholder: "如：第一作者 / 核心贡献者" },
+            { key: "date", label: "时间", placeholder: "如 2024.05（可点右侧隐藏）" },
+            { key: "sub", label: "链接 / 补充", placeholder: "如 github.com/xxx（可选）" },
+            { key: "tech", label: "关键词标签", placeholder: "用 / 分隔关键词，可切换胶囊/文本", isTech: true },
+            { key: "desc", label: "详细描述（每行一条）", type: "textarea", rows: 3, isBullets: true },
           ]
         : meta.fields;
       const getItemTitle = isCustom
@@ -952,6 +1035,9 @@ function renderDynamicModulesEditor() {
         : meta.itemTitle;
 
       listArr.forEach((item, i) => {
+        if (!item.hide || typeof item.hide !== "object") item.hide = {};
+        if (!Array.isArray(item.extras)) item.extras = [];
+
         const card = document.createElement("div");
         card.className = "item-card" + (item.hidden ? " is-item-hidden" : "");
 
@@ -959,7 +1045,7 @@ function renderDynamicModulesEditor() {
         iHead.className = "item-head";
 
         const titleSpan = document.createElement("span");
-        titleSpan.textContent = getItemTitle(item, i) + (item.hidden ? "（已隐藏）" : "");
+        titleSpan.textContent = getItemTitle(item, i) + (item.hidden ? "（整条已隐藏）" : "");
         iHead.appendChild(titleSpan);
 
         const iActs = document.createElement("div");
@@ -968,8 +1054,8 @@ function renderDynamicModulesEditor() {
         const itemVisBtn = document.createElement("button");
         itemVisBtn.type = "button";
         itemVisBtn.className = "btn icon-mini vis-inline" + (item.hidden ? " is-off" : "");
-        itemVisBtn.textContent = item.hidden ? "已隐藏" : "显示中";
-        itemVisBtn.title = "单独隐藏或显示这一条经历，保留文字不删除";
+        itemVisBtn.textContent = item.hidden ? "整条已藏" : "整条显示";
+        itemVisBtn.title = "隐藏或显示这一整条经历，内部文字全部保留";
         itemVisBtn.addEventListener("click", () => {
           item.hidden = !item.hidden;
           saveData({ immediateUndo: true });
@@ -1008,7 +1094,7 @@ function renderDynamicModulesEditor() {
         delBtn.className = "btn icon-mini danger-hover";
         delBtn.textContent = "删除";
         delBtn.addEventListener("click", () => {
-          if (!confirm("确定彻底删除这一条？（若只是暂时不想展示，建议点「显示中」切换为隐藏）")) return;
+          if (!confirm("确定彻底删除这一条？（若只是暂时不想展示，建议点「整条显示」或各字段右侧按钮隐藏）")) return;
           createSnapshot(`删除「${getItemTitle(item, i)}」前自动备份`, true);
           listArr.splice(i, 1);
           saveData({ immediateUndo: true });
@@ -1019,30 +1105,64 @@ function renderDynamicModulesEditor() {
         iHead.appendChild(iActs);
         card.appendChild(iHead);
 
+        // 逐个子字段渲染（每个子字段自带独立「显示/已藏」开关！）
         fields.forEach((f) => {
-          const label = document.createElement("label");
-          label.className = f.type === "textarea" ? "block" : "";
+          const isFieldHidden = Boolean(item.hide[f.key]);
 
           if (f.type === "textarea") {
+            const blockWrap = document.createElement("div");
+            blockWrap.className = "sub-ta-wrap" + (isFieldHidden ? " row-dim" : "");
+
             const topBar = document.createElement("div");
             topBar.className = "ta-label-bar";
             const sp = document.createElement("span");
             sp.textContent = f.label;
-            const boldBtn = document.createElement("button");
-            boldBtn.type = "button";
-            boldBtn.className = "btn-fmt";
-            boldBtn.textContent = "B 加粗选中";
-            boldBtn.title = "将选中的文字包上 **加粗标记**，在简历中突出重点成果";
+
+            const btnGroup = document.createElement("div");
+            btnGroup.className = "ta-btn-group";
 
             const ta = document.createElement("textarea");
             ta.rows = f.rows || 3;
             if (f.placeholder) ta.placeholder = f.placeholder;
             ta.value = item[f.key] ?? "";
-            ta.addEventListener("input", () => {
-              item[f.key] = ta.value;
-              saveData();
-              render();
-            });
+
+            const drawerKey = `${mod.id}-${i}-${f.key}`;
+
+            // 教育背景补充说明支持「段落 / 列表」切换
+            if (f.allowEduMode) {
+              const eduModeBtn = document.createElement("button");
+              eduModeBtn.type = "button";
+              eduModeBtn.className = "btn-fmt";
+              eduModeBtn.textContent = item.descMode === "bullets" ? "形式:圆点列表" : "形式:纯段落";
+              eduModeBtn.title = "切换该教育补充说明显示为整段文字还是圆点列表";
+              eduModeBtn.addEventListener("click", () => {
+                item.descMode = item.descMode === "bullets" ? "paragraph" : "bullets";
+                saveData({ immediateUndo: true });
+                refreshAll();
+              });
+              btnGroup.appendChild(eduModeBtn);
+            }
+
+            // 多行要点支持「逐条显隐」面板
+            if (f.isBullets || (f.allowEduMode && item.descMode === "bullets")) {
+              const lineVisBtn = document.createElement("button");
+              lineVisBtn.type = "button";
+              lineVisBtn.className = "btn-fmt" + (expandedBulletDrawers.has(drawerKey) ? " active" : "");
+              lineVisBtn.textContent = "📋 逐条显隐";
+              lineVisBtn.title = "展开勾选框，单独隐藏或显示某一条要点而不删文字";
+              lineVisBtn.addEventListener("click", () => {
+                if (expandedBulletDrawers.has(drawerKey)) expandedBulletDrawers.delete(drawerKey);
+                else expandedBulletDrawers.add(drawerKey);
+                renderDynamicModulesEditor();
+              });
+              btnGroup.appendChild(lineVisBtn);
+            }
+
+            const boldBtn = document.createElement("button");
+            boldBtn.type = "button";
+            boldBtn.className = "btn-fmt";
+            boldBtn.textContent = "B 加粗";
+            boldBtn.title = "将选中的文字包上 **加粗标记**";
             boldBtn.addEventListener("click", () => {
               wrapBoldInTextarea(ta, (val) => {
                 item[f.key] = val;
@@ -1050,12 +1170,49 @@ function renderDynamicModulesEditor() {
                 render();
               });
             });
+            btnGroup.appendChild(boldBtn);
+
+            const fVisBtn = document.createElement("button");
+            fVisBtn.type = "button";
+            fVisBtn.className = "btn icon-mini vis-sub" + (isFieldHidden ? " is-off" : "");
+            fVisBtn.textContent = isFieldHidden ? "已藏" : "显示";
+            fVisBtn.title = `单独隐藏或显示「${f.label}」，文字保留不丢`;
+            fVisBtn.addEventListener("click", () => {
+              item.hide[f.key] = !item.hide[f.key];
+              saveData({ immediateUndo: true });
+              refreshAll();
+            });
+            btnGroup.appendChild(fVisBtn);
+
+            const drawerEl = buildBulletToggleDrawer(
+              drawerKey,
+              () => item[f.key] || "",
+              (nextVal) => {
+                item[f.key] = nextVal;
+                ta.value = nextVal;
+                saveData({ immediateUndo: true });
+                renderDynamicModulesEditor();
+                render();
+              }
+            );
+
+            ta.addEventListener("input", () => {
+              item[f.key] = ta.value;
+              saveData();
+              render();
+            });
 
             topBar.appendChild(sp);
-            topBar.appendChild(boldBtn);
-            label.appendChild(topBar);
-            label.appendChild(ta);
+            topBar.appendChild(btnGroup);
+            blockWrap.appendChild(topBar);
+            blockWrap.appendChild(drawerEl);
+            blockWrap.appendChild(ta);
+            card.appendChild(blockWrap);
           } else {
+            const row = document.createElement("div");
+            row.className = "sub-field-row" + (isFieldHidden ? " row-dim" : "");
+
+            const label = document.createElement("label");
             const sp = document.createElement("span");
             sp.textContent = f.label;
             const inp = document.createElement("input");
@@ -1064,15 +1221,136 @@ function renderDynamicModulesEditor() {
             inp.value = item[f.key] ?? "";
             inp.addEventListener("input", () => {
               item[f.key] = inp.value;
-              titleSpan.textContent = getItemTitle(item, i) + (item.hidden ? "（已隐藏）" : "");
+              titleSpan.textContent = getItemTitle(item, i) + (item.hidden ? "（整条已隐藏）" : "");
               saveData();
               render();
             });
             label.appendChild(sp);
             label.appendChild(inp);
+            row.appendChild(label);
+
+            // 技术栈字段额外提供单条目独立的「胶囊 / 纯文本 / 跟随全局」切换
+            if (f.isTech) {
+              const curMode = item.techMode || "auto";
+              const modeBtn = document.createElement("button");
+              modeBtn.type = "button";
+              modeBtn.className = "btn-fmt";
+              modeBtn.textContent = TECH_MODE_LABELS[curMode] || TECH_MODE_LABELS.auto;
+              modeBtn.title = "单独切换这一条目的技术栈展示形式（胶囊标签 / 纯文本 / 跟随全局）";
+              modeBtn.addEventListener("click", () => {
+                item.techMode = NEXT_TECH_MODE[item.techMode || "auto"] || "auto";
+                saveData({ immediateUndo: true });
+                refreshAll();
+              });
+              row.appendChild(modeBtn);
+            }
+
+            const fVisBtn = document.createElement("button");
+            fVisBtn.type = "button";
+            fVisBtn.className = "btn icon-mini vis-sub" + (isFieldHidden ? " is-off" : "");
+            fVisBtn.textContent = isFieldHidden ? "已藏" : "显示";
+            fVisBtn.title = `单独隐藏或显示「${f.label}」，已填文字完整保留`;
+            fVisBtn.addEventListener("click", () => {
+              item.hide[f.key] = !item.hide[f.key];
+              saveData({ immediateUndo: true });
+              refreshAll();
+            });
+            row.appendChild(fVisBtn);
+
+            card.appendChild(row);
           }
-          card.appendChild(label);
         });
+
+        // 单条目内的自定义扩展字段（如：项目背景、开源仓库、个人职责、团队规模、导师等）
+        if (supportsExtras) {
+          if (item.extras.length > 0) {
+            const extraBox = document.createElement("div");
+            extraBox.className = "extras-box";
+            item.extras.forEach((ex, exIdx) => {
+              const exRow = document.createElement("div");
+              exRow.className = "extra-row" + (ex.hidden ? " row-dim" : "");
+
+              const keyInp = document.createElement("input");
+              keyInp.type = "text";
+              keyInp.className = "extra-key-inp";
+              keyInp.placeholder = "字段名(可空)";
+              keyInp.value = ex.label ?? "";
+              keyInp.addEventListener("input", () => {
+                ex.label = keyInp.value;
+                saveData();
+                render();
+              });
+
+              const valInp = document.createElement("input");
+              valInp.type = "text";
+              valInp.className = "extra-val-inp";
+              valInp.placeholder = ex.mode === "tags" ? "用 / 分隔多个胶囊标签" : "输入该字段内容（支持 **加粗**）";
+              valInp.value = ex.value ?? "";
+              valInp.addEventListener("input", () => {
+                ex.value = valInp.value;
+                saveData();
+                render();
+              });
+
+              const exModeBtn = document.createElement("button");
+              exModeBtn.type = "button";
+              exModeBtn.className = "btn-fmt";
+              exModeBtn.textContent = ex.mode === "tags" ? "胶囊" : "文本";
+              exModeBtn.title = "切换显示为「字段名：文本」还是「胶囊标签组」";
+              exModeBtn.addEventListener("click", () => {
+                ex.mode = ex.mode === "tags" ? "text" : "tags";
+                saveData({ immediateUndo: true });
+                refreshAll();
+              });
+
+              const exVisBtn = document.createElement("button");
+              exVisBtn.type = "button";
+              exVisBtn.className = "btn icon-mini vis-sub" + (ex.hidden ? " is-off" : "");
+              exVisBtn.textContent = ex.hidden ? "已藏" : "显示";
+              exVisBtn.addEventListener("click", () => {
+                ex.hidden = !ex.hidden;
+                saveData({ immediateUndo: true });
+                refreshAll();
+              });
+
+              const exDelBtn = document.createElement("button");
+              exDelBtn.type = "button";
+              exDelBtn.className = "btn icon-mini danger-hover";
+              exDelBtn.textContent = "✕";
+              exDelBtn.title = "移除此自定义字段";
+              exDelBtn.addEventListener("click", () => {
+                item.extras.splice(exIdx, 1);
+                saveData({ immediateUndo: true });
+                refreshAll();
+              });
+
+              exRow.appendChild(keyInp);
+              exRow.appendChild(valInp);
+              exRow.appendChild(exModeBtn);
+              exRow.appendChild(exVisBtn);
+              exRow.appendChild(exDelBtn);
+              extraBox.appendChild(exRow);
+            });
+            card.appendChild(extraBox);
+          }
+
+          const addExtraBtn = document.createElement("button");
+          addExtraBtn.type = "button";
+          addExtraBtn.className = "btn-add-extra";
+          addExtraBtn.textContent = "+ 添加自定义字段（如：项目背景 / 职责 / 成果指标 / 自定义标签）";
+          addExtraBtn.addEventListener("click", () => {
+            item.extras.push({
+              id: "ex-" + Date.now().toString(36),
+              label: "补充说明",
+              value: "",
+              mode: "text",
+              hidden: false,
+            });
+            saveData({ immediateUndo: true });
+            refreshAll();
+          });
+          card.appendChild(addExtraBtn);
+        }
 
         bodyWrap.appendChild(card);
       });
@@ -1083,7 +1361,7 @@ function renderDynamicModulesEditor() {
       addBtn.textContent = isCustom ? `+ 添加「${displayTitle}」条目` : meta.addLabel;
       addBtn.addEventListener("click", () => {
         const tpl = isCustom
-          ? { org: "", role: "", date: "", tech: "", desc: "", hidden: false }
+          ? { org: "", role: "", sub: "", date: "", tech: "", techMode: "auto", desc: "", hidden: false, hide: {}, extras: [] }
           : meta.emptyTpl();
         listArr.push(tpl);
         saveData({ immediateUndo: true });
@@ -1092,6 +1370,9 @@ function renderDynamicModulesEditor() {
       bodyWrap.appendChild(addBtn);
     } else {
       // 类型 B：整段文本或按行列表型（summary / honors / 自定义 list）
+      const drawerKey = `${mod.id}-main`;
+      const isBulletMode = mod.id === "honors" || (isCustom && cs.mode !== "paragraph");
+
       const topBar = document.createElement("div");
       topBar.className = "ta-label-bar";
       const sp = document.createElement("span");
@@ -1102,8 +1383,7 @@ function renderDynamicModulesEditor() {
       }
 
       const rightControls = document.createElement("div");
-      rightControls.style.display = "flex";
-      rightControls.style.gap = "6px";
+      rightControls.className = "ta-btn-group";
 
       if (isCustom) {
         const modeBtn = document.createElement("button");
@@ -1118,14 +1398,27 @@ function renderDynamicModulesEditor() {
         rightControls.appendChild(modeBtn);
       }
 
+      if (isBulletMode) {
+        const lineVisBtn = document.createElement("button");
+        lineVisBtn.type = "button";
+        lineVisBtn.className = "btn-fmt" + (expandedBulletDrawers.has(drawerKey) ? " active" : "");
+        lineVisBtn.textContent = "📋 逐条显隐";
+        lineVisBtn.addEventListener("click", () => {
+          if (expandedBulletDrawers.has(drawerKey)) expandedBulletDrawers.delete(drawerKey);
+          else expandedBulletDrawers.add(drawerKey);
+          renderDynamicModulesEditor();
+        });
+        rightControls.appendChild(lineVisBtn);
+      }
+
       const boldBtn = document.createElement("button");
       boldBtn.type = "button";
       boldBtn.className = "btn-fmt";
-      boldBtn.textContent = "B 加粗选中";
+      boldBtn.textContent = "B 加粗";
 
       const ta = document.createElement("textarea");
       ta.rows = 4;
-      ta.placeholder = isCustom ? "输入内容，选中重点词汇可点右上角「B 加粗选中」" : meta.placeholder;
+      ta.placeholder = isCustom ? "输入内容，选中重点词汇可点右上角「B 加粗」" : meta.placeholder;
       ta.value = isCustom ? cs.content || "" : v[mod.id] || "";
       ta.addEventListener("input", () => {
         if (isCustom) cs.content = ta.value;
@@ -1146,11 +1439,27 @@ function renderDynamicModulesEditor() {
       topBar.appendChild(sp);
       topBar.appendChild(rightControls);
 
-      const label = document.createElement("label");
-      label.className = "block";
-      label.appendChild(topBar);
-      label.appendChild(ta);
-      bodyWrap.appendChild(label);
+      const blockWrap = document.createElement("div");
+      blockWrap.className = "sub-ta-wrap";
+      blockWrap.appendChild(topBar);
+      if (isBulletMode) {
+        blockWrap.appendChild(
+          buildBulletToggleDrawer(
+            drawerKey,
+            () => (isCustom ? cs.content || "" : v[mod.id] || ""),
+            (nextVal) => {
+              if (isCustom) cs.content = nextVal;
+              else v[mod.id] = nextVal;
+              ta.value = nextVal;
+              saveData({ immediateUndo: true });
+              renderDynamicModulesEditor();
+              render();
+            }
+          )
+        );
+      }
+      blockWrap.appendChild(ta);
+      bodyWrap.appendChild(blockWrap);
     }
 
     sectionEl.appendChild(bodyWrap);
@@ -1173,7 +1482,7 @@ function addCustomModule(type) {
       type: "entries",
       title: cleanTitle,
       en: "HIGHLIGHTS",
-      items: [{ org: "", role: "", date: "", tech: "", desc: "", hidden: false }],
+      items: [{ org: "", role: "", sub: "", date: "", tech: "", techMode: "auto", desc: "", hidden: false, hide: {}, extras: [] }],
     };
   } else {
     v.customSections[id] = {
@@ -1534,7 +1843,7 @@ function renderBullets(text) {
   const lines = text
     .split("\n")
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter((l) => Boolean(l) && !l.startsWith("//"));
   return lines
     .map((l) => {
       const clean = l.replace(/^(\d+[.、)]\s*|[-•·]\s*)/, "");
@@ -1543,15 +1852,54 @@ function renderBullets(text) {
     .join("");
 }
 
-function renderTechTags(tech) {
+function renderTechTags(tech, labelText = "技术栈", modeOverride = "auto") {
   if (!tech || !tech.trim()) return "";
   const parts = tech
     .split(/[/,，、|]+/)
     .map((s) => s.trim())
     .filter(Boolean);
   if (!parts.length) return "";
+  const modeCls = modeOverride === "pill" ? "force-pill" : modeOverride === "plain" ? "force-plain" : "";
   const tags = parts.map((t) => `<span class="r-tag">${esc(t)}</span>`).join("");
-  return `<div class="r-tech"><span class="r-tech-label">关键词：</span><span class="r-tags">${tags}</span></div>`;
+  const lbl = labelText ? `<span class="r-tech-label">${esc(labelText)}：</span>` : "";
+  return `<div class="r-tech ${modeCls}">${lbl}<span class="r-tags">${tags}</span></div>`;
+}
+
+function renderInlineBadges(badgeStr) {
+  if (!badgeStr || !badgeStr.trim()) return "";
+  const parts = badgeStr
+    .split(/[/,，、|]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!parts.length) return "";
+  return `<span class="r-edu-badges">${parts.map((b) => `<span class="r-edu-badge">${esc(b)}</span>`).join("")}</span>`;
+}
+
+function renderItemExtras(extras) {
+  if (!Array.isArray(extras) || !extras.length) return "";
+  return extras
+    .filter((ex) => !ex.hidden && ex.value && ex.value.trim())
+    .map((ex) => {
+      const lbl = ex.label && ex.label.trim();
+      if (ex.mode === "tags") {
+        const parts = ex.value
+          .split(/[/,，、|]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (!parts.length) return "";
+        return `<div class="r-extra-line r-tech force-pill">${
+          lbl ? `<span class="r-extra-label">${esc(lbl)}：</span>` : ""
+        }<span class="r-tags">${parts.map((t) => `<span class="r-tag">${esc(t)}</span>`).join("")}</span></div>`;
+      }
+      return `<div class="r-extra-line">${
+        lbl ? `<span class="r-extra-label">${esc(lbl)}：</span>` : ""
+      }<span class="r-extra-val">${escRich(ex.value.trim())}</span></div>`;
+    })
+    .join("");
+}
+
+function looksLikeLink(str) {
+  return /^(https?:\/\/|github\.com\/|gitee\.com\/|gitlab\.com\/|[\w-]+\.[a-z]{2,}\/)/i.test(String(str || "").trim());
 }
 
 function buildSectionHtml(mod, title, en, body, isTimelineTarget = false) {
@@ -1567,24 +1915,42 @@ function buildSectionHtml(mod, title, en, body, isTimelineTarget = false) {
   `;
 }
 
-function renderEntriesHtml(items, titleField = "org") {
+function renderEntriesHtml(items, titleField = "org", techLabel = "技术栈") {
   return (items || [])
     .filter((it) => !it.hidden)
     .map((it) => {
-      const mainName = it[titleField] ?? it.org ?? "";
-      const bullets = renderBullets(it.desc || "");
-      const hasAny = mainName.trim() || (it.role && it.role.trim()) || (it.date && it.date.trim()) || bullets || (it.tech && it.tech.trim());
-      if (!hasAny) return "";
+      const hd = it.hide || {};
+      const mainName = !hd[titleField] ? (it[titleField] ?? it.org ?? "") : "";
+      const roleVal = !hd.role && it.role ? it.role.trim() : "";
+      const subVal = !hd.sub && it.sub ? it.sub.trim() : "";
+      const dateVal = !hd.date && it.date ? it.date.trim() : "";
+      const techHtml = !hd.tech && it.tech ? renderTechTags(it.tech, techLabel, it.techMode || "auto") : "";
+      const extrasHtml = renderItemExtras(it.extras);
+      const bullets = !hd.desc ? renderBullets(it.desc || "") : "";
+
+      const hasHead = mainName.trim() || roleVal || subVal || dateVal;
+      if (!hasHead && !techHtml && !extrasHtml && !bullets) return "";
+
+      const subHtml = subVal
+        ? `<span class="r-sub ${looksLikeLink(subVal) ? "r-sub-link" : ""}">${esc(subVal)}</span>`
+        : "";
+
       return `
       <div class="r-entry">
-        <div class="r-entry-head">
+        ${
+          hasHead
+            ? `<div class="r-entry-head">
           <div class="r-entry-main">
-            ${mainName ? `<span class="r-org">${esc(mainName)}</span>` : ""}
-            ${it.role ? `<span class="r-role">${esc(it.role)}</span>` : ""}
+            ${mainName.trim() ? `<span class="r-org">${esc(mainName.trim())}</span>` : ""}
+            ${roleVal ? `<span class="r-role">${esc(roleVal)}</span>` : ""}
+            ${subHtml}
           </div>
-          ${it.date ? `<div class="r-date">${esc(it.date)}</div>` : ""}
-        </div>
-        ${it.tech ? renderTechTags(it.tech) : ""}
+          ${dateVal ? `<div class="r-date">${esc(dateVal)}</div>` : ""}
+        </div>`
+            : ""
+        }
+        ${techHtml}
+        ${extrasHtml}
         ${bullets ? `<ul class="r-desc">${bullets}</ul>` : ""}
       </div>
     `;
@@ -1622,27 +1988,50 @@ function render() {
       return v.summary && v.summary.trim() ? `<div class="r-summary">${escRich(v.summary.trim())}</div>` : "";
     }
     if (id === "work" || id === "intern" || id === "campus") {
-      return renderEntriesHtml(v[id], "org");
+      return renderEntriesHtml(v[id], "org", id === "campus" ? "关键词" : "技术栈");
     }
     if (id === "project") {
-      return renderEntriesHtml(v.project, "name");
+      return renderEntriesHtml(v.project, "name", "技术栈");
     }
     if (id === "education") {
       return (v.education || [])
         .filter((e) => !e.hidden)
         .map((e) => {
-          const hasAny = (e.org && e.org.trim()) || (e.role && e.role.trim()) || (e.desc && e.desc.trim());
-          if (!hasAny) return "";
+          const hd = e.hide || {};
+          const orgVal = !hd.org && e.org ? e.org.trim() : "";
+          const badgeHtml = !hd.badge && e.badge ? renderInlineBadges(e.badge) : "";
+          const roleVal = !hd.role && e.role ? e.role.trim() : "";
+          const dateVal = !hd.date && e.date ? e.date.trim() : "";
+          const extrasHtml = renderItemExtras(e.extras);
+
+          let descHtml = "";
+          if (!hd.desc && e.desc && e.desc.trim()) {
+            if (e.descMode === "bullets") {
+              const b = renderBullets(e.desc);
+              descHtml = b ? `<ul class="r-desc">${b}</ul>` : "";
+            } else {
+              descHtml = `<div class="r-edu-desc">${escRich(e.desc.trim())}</div>`;
+            }
+          }
+
+          const hasHead = orgVal || badgeHtml || roleVal || dateVal;
+          if (!hasHead && !extrasHtml && !descHtml) return "";
           return `
           <div class="r-entry r-edu-entry">
-            <div class="r-entry-head">
+            ${
+              hasHead
+                ? `<div class="r-entry-head">
               <div class="r-entry-main">
-                <span class="r-org">${esc(e.org)}</span>
-                ${e.role ? `<span class="r-role">${esc(e.role)}</span>` : ""}
+                ${orgVal ? `<span class="r-org">${esc(orgVal)}</span>` : ""}
+                ${badgeHtml}
+                ${roleVal ? `<span class="r-role">${esc(roleVal)}</span>` : ""}
               </div>
-              ${e.date ? `<div class="r-date">${esc(e.date)}</div>` : ""}
-            </div>
-            ${e.desc && e.desc.trim() ? `<div class="r-edu-desc">${escRich(e.desc.trim())}</div>` : ""}
+              ${dateVal ? `<div class="r-date">${esc(dateVal)}</div>` : ""}
+            </div>`
+                : ""
+            }
+            ${extrasHtml}
+            ${descHtml}
           </div>
         `;
         })
@@ -1654,21 +2043,25 @@ function render() {
     }
     if (id === "skill") {
       return (v.skill || [])
-        .filter((s) => !s.hidden && ((s.label && s.label.trim()) || (s.content && s.content.trim())))
-        .map(
-          (s) => `
+        .filter((s) => !s.hidden)
+        .map((s) => {
+          const hd = s.hide || {};
+          const lbl = !hd.label && s.label && s.label.trim() ? s.label.trim() : "";
+          const cnt = !hd.content && s.content && s.content.trim() ? s.content.trim() : "";
+          if (!lbl && !cnt) return "";
+          return `
           <div class="r-skill-row">
-            ${s.label && s.label.trim() ? `<span class="r-skill-label">${esc(s.label.trim())}</span>` : ""}
-            <span class="r-skill-content">${escRich(s.content || "")}</span>
+            ${lbl ? `<span class="r-skill-label">${esc(lbl)}</span>` : ""}
+            ${cnt ? `<span class="r-skill-content">${escRich(cnt)}</span>` : ""}
           </div>
-        `
-        )
+        `;
+        })
         .join("");
     }
     if (id.startsWith("custom-") && v.customSections && v.customSections[id]) {
       const cs = v.customSections[id];
       if (cs.type === "entries") {
-        return renderEntriesHtml(cs.items || [], "org");
+        return renderEntriesHtml(cs.items || [], "org", "关键词");
       }
       if (!cs.content || !cs.content.trim()) return "";
       if (cs.mode === "paragraph") {
@@ -2033,16 +2426,184 @@ $("#snap-list").addEventListener("click", (e) => {
   }
 });
 
-/* ================= 打印导出 PDF ================= */
-$("#btn-print").addEventListener("click", () => {
-  const p = data.profile;
-  const v = curVersion();
-  const prevTitle = document.title;
-  document.title = [p.name, v.title, v.name].filter(Boolean).join("-") || "个人简历";
-  window.print();
-  setTimeout(() => {
-    document.title = prevTitle;
-  }, 500);
+/* ================= 一键直接生成并下载高清 PDF（无需系统打印弹窗） ================= */
+function paginateCloneForA4(clone, pageW, singlePageH, padYmm) {
+  if (clone.offsetHeight <= singlePageH + 6) {
+    const exactH = Math.round(singlePageH);
+    clone.style.height = `${exactH}px`;
+    clone.style.minHeight = `${exactH}px`;
+    clone.style.overflow = "hidden";
+    return 1;
+  }
+
+  const padPx = Math.max(24, Math.round((padYmm || 13) * (pageW / 210)));
+  const blocks = clone.querySelectorAll(
+    ".r-section h2, .r-entry-head, .r-tech, .r-extra-line, .r-desc li, .r-edu-desc, .r-skill-row, .r-summary"
+  );
+
+  blocks.forEach((el) => {
+    const cloneTop = clone.getBoundingClientRect().top;
+    const rect = el.getBoundingClientRect();
+    const topY = rect.top - cloneTop;
+    const botY = rect.bottom - cloneTop;
+    const h = botY - topY;
+    if (h <= 0 || h > singlePageH * 0.6) return;
+
+    const pageIdx = Math.floor(topY / singlePageH);
+    const isHeading = el.matches(".r-section h2");
+    const bottomSafe = (pageIdx + 1) * singlePageH - Math.round(padPx * 0.7) - (isHeading ? 44 : 0);
+
+    if (botY > bottomSafe) {
+      const nextTop = (pageIdx + 1) * singlePageH + padPx;
+      const push = Math.ceil(nextTop - topY);
+      if (push > 0) {
+        const curMt = parseFloat(window.getComputedStyle(el).marginTop) || 0;
+        el.style.marginTop = `${curMt + push}px`;
+      }
+    }
+  });
+
+  const totalPages = Math.max(1, Math.ceil((clone.offsetHeight - 6) / singlePageH));
+  const totalH = Math.round(totalPages * singlePageH);
+  clone.style.height = `${totalH}px`;
+  clone.style.minHeight = `${totalH}px`;
+  clone.style.overflow = "hidden";
+  return totalPages;
+}
+
+function collectContactLinks(clone, pageW, singlePageH) {
+  const links = [];
+  const cloneRect = clone.getBoundingClientRect();
+  clone
+    .querySelectorAll('.r-contact-item[data-kind="email"], .r-contact-item[data-kind="link"], .r-sub-link')
+    .forEach((el) => {
+      const raw = (el.textContent || "").trim();
+      if (!raw) return;
+      let url = raw;
+      if (el.dataset.kind === "email") {
+        url = raw.startsWith("mailto:") ? raw : `mailto:${raw}`;
+      } else if (!/^https?:\/\//i.test(raw)) {
+        url = `https://${raw}`;
+      }
+      const r = el.getBoundingClientRect();
+      const topPx = r.top - cloneRect.top;
+      if (topPx >= 0) {
+        const pageIdx = Math.floor(topPx / singlePageH);
+        const pxToMm = 210 / pageW;
+        links.push({
+          page: pageIdx,
+          x: (r.left - cloneRect.left) * pxToMm,
+          y: (topPx - pageIdx * singlePageH) * pxToMm,
+          w: r.width * pxToMm,
+          h: r.height * pxToMm,
+          url,
+        });
+      }
+    });
+  return links;
+}
+
+let isExportingPdf = false;
+
+$("#btn-print").addEventListener("click", async () => {
+  if (isExportingPdf) return;
+  const btn = $("#btn-print");
+  const origLabel = btn.textContent;
+
+  if (!window.modernScreenshot || !window.jspdf || !window.jspdf.jsPDF) {
+    alert("PDF 渲染组件尚未加载完成，请刷新页面后重试。");
+    return;
+  }
+
+  isExportingPdf = true;
+  btn.disabled = true;
+  btn.textContent = "⏳ 正在导出 PDF...";
+
+  let host = null;
+  try {
+    const p = data.profile;
+    const v = curVersion();
+    const rawName = [p.name, v.title, v.name].filter((s) => s && s.trim()).join("-") || "个人简历";
+    const safeFilename = rawName.replace(/[\\/:*?"<>|]+/g, "-").trim() + ".pdf";
+
+    // 创建 1:1 真实 A4 离屏渲染舞台（不受右侧预览缩放影响）
+    host = document.createElement("div");
+    host.style.cssText =
+      "position:fixed;left:0;top:0;width:210mm;z-index:-9999;pointer-events:none;background:#ffffff;overflow:visible;";
+    const clone = $("#resume").cloneNode(true);
+    clone.removeAttribute("id");
+    clone.style.transform = "none";
+    clone.style.boxShadow = "none";
+    clone.style.margin = "0";
+    host.appendChild(clone);
+    document.body.appendChild(host);
+
+    // 等待字体就绪
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+
+    const pageW = clone.offsetWidth || 794;
+    const singlePageH = pageW * (297 / 210);
+    const totalPages = paginateCloneForA4(clone, pageW, singlePageH, v.style?.padY);
+    const totalH = Math.round(totalPages * singlePageH);
+    const links = collectContactLinks(clone, pageW, singlePageH);
+
+    // 3x 超采样高清渲染（约 288 DPI，完整保留渐变、圆角、CSS Grid 与自定义配色）
+    const SCALE = 3;
+    const fullCanvas = await window.modernScreenshot.domToCanvas(clone, {
+      width: pageW,
+      height: totalH,
+      scale: SCALE,
+      backgroundColor: "#ffffff",
+    });
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: "a4",
+      compress: true,
+    });
+
+    const sliceH = Math.round(singlePageH * SCALE);
+    for (let i = 0; i < totalPages; i++) {
+      if (i > 0) pdf.addPage("a4", "portrait");
+
+      const pageCanvas = document.createElement("canvas");
+      pageCanvas.width = fullCanvas.width;
+      pageCanvas.height = sliceH;
+      const ctx = pageCanvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, pageCanvas.width, sliceH);
+
+      const sy = i * sliceH;
+      const sh = Math.min(sliceH, fullCanvas.height - sy);
+      if (sh > 0) {
+        ctx.drawImage(fullCanvas, 0, sy, fullCanvas.width, sh, 0, 0, pageCanvas.width, sh);
+      }
+
+      const imgData = pageCanvas.toDataURL("image/jpeg", 0.95);
+      pdf.addImage(imgData, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+
+      links
+        .filter((lk) => lk.page === i)
+        .forEach((lk) => {
+          pdf.link(lk.x, lk.y, lk.w, lk.h, { url: lk.url });
+        });
+    }
+
+    pdf.save(safeFilename);
+    updateSaveBadge("PDF 已导出下载");
+  } catch (err) {
+    console.error("PDF Export Error:", err);
+    alert("导出 PDF 失败：" + (err && err.message ? err.message : "未知错误"));
+  } finally {
+    if (host) host.remove();
+    isExportingPdf = false;
+    btn.disabled = false;
+    btn.textContent = origLabel;
+  }
 });
 
 /* ================= 统一刷新入口 ================= */

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AutoJianli · 高自由度简历工作台</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -37,7 +37,7 @@
         <button type="button" id="btn-undo" class="btn icon-btn" title="撤销上一步修改 (Ctrl+Z)" disabled>↶ 撤销</button>
         <button type="button" id="btn-redo" class="btn icon-btn" title="重做 (Ctrl+Y)" disabled>↷ 重做</button>
         <button type="button" id="btn-quick-snap" class="btn" title="立即保存一个带名称的历史还原点">存快照</button>
-        <button type="button" id="btn-print" class="btn primary">打印 / 导出 PDF</button>
+        <button type="button" id="btn-print" class="btn primary">⬇️ 导出 PDF</button>
       </div>
 
       <!-- 三大功能导航 Tab -->
@@ -292,6 +292,8 @@
   </main>
 </div>
 
-<script src="app.js?v=3"></script>
+<script src="vendor/modern-screenshot.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
