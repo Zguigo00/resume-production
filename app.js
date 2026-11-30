@@ -1158,6 +1158,39 @@ function renderDynamicModulesEditor() {
               btnGroup.appendChild(lineVisBtn);
             }
 
+            const aiBtn = document.createElement("button");
+            aiBtn.type = "button";
+            aiBtn.className = "btn-fmt btn-ai-spark";
+            aiBtn.textContent = "✨ AI 润色";
+            aiBtn.title = "使用 AI 按 STAR 法则润色、强化量化数据或精简字数（支持前后对比采纳）";
+            aiBtn.addEventListener("click", () => {
+              const ctxParts = [
+                displayTitle,
+                item.name || item.org || item.label || "",
+                item.role ? `角色:${item.role}` : "",
+                item.tech ? `技术栈:${item.tech}` : "",
+              ].filter(Boolean);
+              const isBulletTarget = Boolean(f.isBullets || (f.allowEduMode && item.descMode === "bullets"));
+              openAiPolishModal({
+                title: `${displayTitle} · ${getItemTitle(item, i)}`,
+                contextDesc: ctxParts.join(" ｜ "),
+                fieldType: mod.id === "skill" ? "skill" : isBulletTarget ? "bullets" : "paragraph",
+                entryMeta: {
+                  module: displayTitle,
+                  name: item.name || item.org || item.label || "",
+                  role: item.role || "",
+                  tech: item.tech || item.badge || "",
+                },
+                getText: () => item[f.key] ?? "",
+                applyText: (nextVal) => {
+                  item[f.key] = nextVal;
+                  saveData({ immediateUndo: true });
+                  refreshAll();
+                },
+              });
+            });
+            btnGroup.appendChild(aiBtn);
+
             const boldBtn = document.createElement("button");
             boldBtn.type = "button";
             boldBtn.className = "btn-fmt";
@@ -1410,6 +1443,33 @@ function renderDynamicModulesEditor() {
         });
         rightControls.appendChild(lineVisBtn);
       }
+
+      const aiBtn = document.createElement("button");
+      aiBtn.type = "button";
+      aiBtn.className = "btn-fmt btn-ai-spark";
+      aiBtn.textContent = "✨ AI 润色";
+      aiBtn.title = "使用 AI 润色、提炼亮点或精简字数（支持前后对比采纳）";
+      aiBtn.addEventListener("click", () => {
+        openAiPolishModal({
+          title: displayTitle,
+          contextDesc: `${displayTitle} ｜ 目标岗位：${v.title || "未填写"}`,
+          fieldType: isBulletMode ? "bullets" : "paragraph",
+          entryMeta: {
+            module: displayTitle,
+            name: displayTitle,
+            role: v.title || "",
+            tech: "",
+          },
+          getText: () => (isCustom ? cs.content || "" : v[mod.id] || ""),
+          applyText: (nextVal) => {
+            if (isCustom) cs.content = nextVal;
+            else v[mod.id] = nextVal;
+            saveData({ immediateUndo: true });
+            refreshAll();
+          },
+        });
+      });
+      rightControls.appendChild(aiBtn);
 
       const boldBtn = document.createElement("button");
       boldBtn.type = "button";
@@ -2615,10 +2675,466 @@ function refreshAll() {
   render();
 }
 
+/* ================= 纯前端 AI 大模型配置与单条经历流式润色引擎 ================= */
+const AI_CFG_KEY = "autojianli-ai-config";
+
+const AI_PROVIDERS = {
+  deepseek: { baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", name: "DeepSeek" },
+  qwen: { baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", name: "通义千问" },
+  kimi: { baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k", name: "Kimi" },
+  silicon: { baseUrl: "https://api.siliconflow.cn/v1", model: "Qwen/Qwen2.5-72B-Instruct", name: "硅基流动" },
+  glm: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash", name: "智谱 GLM" },
+  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini", name: "OpenAI" },
+};
+
+function loadAiConfig() {
+  try {
+    const raw = localStorage.getItem(AI_CFG_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { baseUrl: "https://api.deepseek.com/v1", apiKey: "", model: "deepseek-chat" };
+}
+
+let aiConfig = loadAiConfig();
+
+function saveAiConfig() {
+  localStorage.setItem(AI_CFG_KEY, JSON.stringify(aiConfig));
+  syncAiStatusBadge();
+}
+
+function resolveChatEndpoint(baseUrl) {
+  let u = String(baseUrl || "").trim().replace(/\/+$/, "");
+  if (!u) return "";
+  if (/\/chat\/completions$/i.test(u)) return u;
+  if (/\/v\d+$/i.test(u)) return `${u}/chat/completions`;
+  return `${u}/v1/chat/completions`;
+}
+
+function syncAiStatusBadge() {
+  const dot = $("#ai-status-dot");
+  const txt = $("#ai-status-text");
+  const ready = Boolean(aiConfig.apiKey && aiConfig.apiKey.trim() && aiConfig.baseUrl && aiConfig.model);
+  if (dot) dot.classList.toggle("ready", ready);
+  if (txt) txt.textContent = ready ? `✨ AI 已就绪` : `✨ AI 设置`;
+}
+
+/* ---------- AI 设置弹窗控制 ---------- */
+let reopenPolishAfterCfg = false;
+
+function openAiConfigModal(fromPolish = false) {
+  reopenPolishAfterCfg = fromPolish;
+  $("#ai-base-url").value = aiConfig.baseUrl || "";
+  $("#ai-api-key").value = aiConfig.apiKey || "";
+  $("#ai-model").value = aiConfig.model || "";
+  const msg = $("#ai-test-msg");
+  msg.hidden = true;
+  msg.className = "ai-test-msg";
+  highlightMatchingPreset();
+  $("#ai-config-modal").hidden = false;
+}
+
+function closeAiConfigModal() {
+  $("#ai-config-modal").hidden = true;
+  if (reopenPolishAfterCfg) {
+    reopenPolishAfterCfg = false;
+    $("#ai-polish-modal").hidden = false;
+  }
+}
+
+function highlightMatchingPreset() {
+  const curUrl = ($("#ai-base-url").value || "").trim().replace(/\/+$/, "");
+  document.querySelectorAll("#ai-provider-presets .preset-chip").forEach((btn) => {
+    const p = AI_PROVIDERS[btn.dataset.provider];
+    btn.classList.toggle("active", Boolean(p && p.baseUrl === curUrl));
+  });
+}
+
+$("#btn-ai-settings").addEventListener("click", () => openAiConfigModal(false));
+$("#btn-ai-cfg-close").addEventListener("click", closeAiConfigModal);
+$("#ai-config-modal").addEventListener("click", (e) => {
+  if (e.target === $("#ai-config-modal")) closeAiConfigModal();
+});
+
+$("#ai-provider-presets").addEventListener("click", (e) => {
+  const chip = e.target.closest(".preset-chip");
+  if (!chip) return;
+  const p = AI_PROVIDERS[chip.dataset.provider];
+  if (!p) return;
+  $("#ai-base-url").value = p.baseUrl;
+  $("#ai-model").value = p.model;
+  highlightMatchingPreset();
+  $("#ai-api-key").focus();
+});
+
+$("#ai-base-url").addEventListener("input", highlightMatchingPreset);
+
+$("#btn-toggle-key").addEventListener("click", () => {
+  const inp = $("#ai-api-key");
+  const isPwd = inp.type === "password";
+  inp.type = isPwd ? "text" : "password";
+  $("#btn-toggle-key").textContent = isPwd ? "隐藏" : "显示";
+});
+
+$("#btn-ai-clear").addEventListener("click", () => {
+  if (!confirm("确定清空保存在本地浏览器的 API Key？")) return;
+  aiConfig.apiKey = "";
+  $("#ai-api-key").value = "";
+  saveAiConfig();
+  showAiTestMsg("已清除本地保存的 API Key。", "ok");
+});
+
+function showAiTestMsg(text, kind) {
+  const el = $("#ai-test-msg");
+  el.hidden = false;
+  el.className = `ai-test-msg ${kind || ""}`;
+  el.textContent = text;
+}
+
+$("#btn-ai-test").addEventListener("click", async () => {
+  const baseUrl = $("#ai-base-url").value.trim();
+  const apiKey = $("#ai-api-key").value.trim();
+  const model = $("#ai-model").value.trim();
+  if (!baseUrl || !apiKey || !model) {
+    showAiTestMsg("请先填写完整的接口地址、API Key 和模型名称。", "err");
+    return;
+  }
+  const btn = $("#btn-ai-test");
+  btn.disabled = true;
+  btn.textContent = "⏳ 测试中...";
+  showAiTestMsg("正在连接大模型接口...", "");
+  try {
+    const endpoint = resolveChatEndpoint(baseUrl);
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: "回复 OK 两个字母即可" }],
+        max_tokens: 12,
+        stream: false,
+      }),
+    });
+    if (!resp.ok) {
+      const errTxt = await resp.text().catch(() => "");
+      throw new Error(`HTTP ${resp.status}：${errTxt.slice(0, 140) || resp.statusText}`);
+    }
+    const json = await resp.json();
+    const reply = json?.choices?.[0]?.message?.content?.trim() || "成功";
+    aiConfig = { baseUrl, apiKey, model };
+    saveAiConfig();
+    showAiTestMsg(`✅ 连通成功！模型响应：「${reply.slice(0, 24)}」（配置已自动保存）`, "ok");
+  } catch (err) {
+    showAiTestMsg(`❌ 连接失败：${err.message || "请检查接口地址、跨域支持或 API Key"}`, "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "⚡ 测试连通性";
+  }
+});
+
+$("#btn-ai-save").addEventListener("click", () => {
+  aiConfig = {
+    baseUrl: $("#ai-base-url").value.trim(),
+    apiKey: $("#ai-api-key").value.trim(),
+    model: $("#ai-model").value.trim(),
+  };
+  saveAiConfig();
+  closeAiConfigModal();
+});
+
+/* ---------- 单条经历 AI 润色工作台控制 ---------- */
+let currentPolishSession = null;
+let currentPolishMode = "star";
+let activeAbortCtrl = null;
+
+const POLISH_MODE_PROMPTS = {
+  star: "采用经典 STAR 法则（背景/痛点 -> 核心技术行动 -> 量化业务结果）重构每一条要点。使用强有力的专业动词开头（如主导、设计、重构、攻克、搭建），突出候选人的核心个人贡献。",
+  quantify:
+    "重点强化成果与业务价值量化表达（如性能提升、耗时降低、吞吐量/并发承载、研发提效、覆盖规模等），并将最关键的 1~2 个核心数据或技术亮点用 **加粗语法** 包裹（如 **LCP 降低 62%**）。注意：若原文未提供具体数字，请使用 **[X]%** 或 **[N]+** 占位符提示用户填入真实数字，严禁凭空捏造虚假数据！",
+  concise:
+    "在不丢失核心技术含金量与量化成果的前提下，大幅删减口水话、虚词和重复铺垫，将字数压缩精炼 30%~45%，句式紧凑干练，非常适合控制一页纸篇幅。",
+  depth:
+    "结合候选人的目标求职岗位与技术栈，将平铺直叙的日常流水账升级为体现底层原理、架构设计思维、工程化规范或复杂业务抽象能力的资深专业表达。",
+  grammar:
+    "严格保留原文事实与结构，修正语病、标点与不通顺表述，统一为专业、克制、规范的中文简历书面语。",
+};
+
+function countActiveStats(str) {
+  const clean = String(str || "")
+    .split("\n")
+    .filter((l) => l.trim() && !l.trim().startsWith("//"));
+  const chars = clean.join("").length;
+  return `${chars} 字 · ${clean.length} 行`;
+}
+
+function cleanAiOutput(raw) {
+  return String(raw || "")
+    .replace(/^```[\w-]*\s*\n?/i, "")
+    .replace(/\n?```\s*$/i, "")
+    .trim();
+}
+
+function syncPolishActionBtns() {
+  const hasRes = Boolean($("#ai-result-text").value.trim()) && !activeAbortCtrl;
+  $("#btn-polish-replace").disabled = !hasRes;
+  $("#btn-polish-keep-both").disabled = !hasRes;
+  $("#res-char-count").textContent = countActiveStats($("#ai-result-text").value);
+}
+
+function openAiPolishModal(session) {
+  currentPolishSession = session;
+  const rawFull = session.getText() || "";
+  const activeLines = rawFull
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("//"))
+    .join("\n")
+    .trim();
+
+  $("#ai-polish-title").textContent = `✨ AI 润色 · ${session.title}`;
+  $("#ai-polish-ctx").textContent = session.contextDesc || "结合岗位上下文智能优化表达";
+  $("#ai-orig-text").value = activeLines || "（当前内容为空，AI 将根据你的标题、角色与技术栈为你起草参考初稿）";
+  $("#orig-char-count").textContent = activeLines ? countActiveStats(activeLines) : "空初稿起草模式";
+  $("#ai-result-text").value = "";
+  $("#res-char-count").textContent = "等待生成";
+  $("#ai-polish-err").hidden = true;
+
+  syncPolishActionBtns();
+  $("#ai-polish-modal").hidden = false;
+
+  // 若尚未配置 API Key，贴心自动弹出接口设置面板，保存后无缝回到润色台
+  if (!aiConfig.apiKey || !aiConfig.apiKey.trim()) {
+    $("#ai-polish-modal").hidden = true;
+    openAiConfigModal(true);
+    showAiTestMsg("💡 首次使用 AI 润色，请先填入你的大模型 API Key（点击上方平台预设可一键填地址）", "");
+  }
+}
+
+function closeAiPolishModal() {
+  if (activeAbortCtrl) {
+    activeAbortCtrl.abort();
+    activeAbortCtrl = null;
+  }
+  $("#ai-polish-modal").hidden = true;
+  currentPolishSession = null;
+}
+
+$("#btn-polish-close").addEventListener("click", closeAiPolishModal);
+$("#btn-polish-cancel").addEventListener("click", closeAiPolishModal);
+$("#btn-polish-open-cfg").addEventListener("click", () => {
+  $("#ai-polish-modal").hidden = true;
+  openAiConfigModal(true);
+});
+
+$("#polish-modes").addEventListener("click", (e) => {
+  const btn = e.target.closest(".pmode-btn");
+  if (!btn) return;
+  currentPolishMode = btn.dataset.mode;
+  document.querySelectorAll("#polish-modes .pmode-btn").forEach((b) => {
+    b.classList.toggle("active", b === btn);
+  });
+});
+
+$("#ai-result-text").addEventListener("input", syncPolishActionBtns);
+
+async function runAiPolish() {
+  if (activeAbortCtrl) {
+    activeAbortCtrl.abort();
+    activeAbortCtrl = null;
+    $("#btn-ai-run").textContent = "✨ 重新润色";
+    syncPolishActionBtns();
+    return;
+  }
+
+  if (!aiConfig.apiKey || !aiConfig.baseUrl || !aiConfig.model) {
+    $("#ai-polish-modal").hidden = true;
+    openAiConfigModal(true);
+    return;
+  }
+  if (!currentPolishSession) return;
+
+  const v = curVersion();
+  const rawFull = currentPolishSession.getText() || "";
+  const activeDraft = rawFull
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("//"))
+    .join("\n")
+    .trim();
+
+  const customInst = $("#ai-custom-inst").value.trim();
+  const modePrompt = POLISH_MODE_PROMPTS[currentPolishMode] || POLISH_MODE_PROMPTS.star;
+  const ft = currentPolishSession.fieldType;
+  const meta = currentPolishSession.entryMeta || {};
+
+  const formatRule =
+    ft === "bullets"
+      ? "请按每行一条要点的格式输出（使用 `1. `、`2. `、`3. ` 编号开头，每条占一行，控制在 2~4 条精炼要点）。"
+      : ft === "skill"
+      ? "这是一条专业技能描述，请输出紧凑专业的单段技能说明（使用分号分隔熟练度层次，如 精通...；熟练...；熟悉...）。"
+      : "请输出凝练流畅的段落文本（2~3 句话即可，不要加项目编号）。";
+
+  const sysPrompt = [
+    "你是一位拥有 10 年大厂招聘与资深简历辅导经验的中文简历专家。",
+    "你的任务是对用户的单段简历内容进行高质量润色（若原文为空，则根据提供的条目信息起草一份高质量参考初稿）。",
+    "【严格输出规范】：",
+    "1. 只直接输出润色后的简历正文！严禁输出任何寒暄解释（如“好的”、“润色如下”）、严禁包裹 Markdown 代码块（```）、严禁输出标题。",
+    `2. 格式要求：${formatRule}`,
+    "3. 加粗语法：可在每条中最核心的 1~2 处量化指标或关键技术词两侧使用 `**重点内容**` 进行加粗，切勿满篇加粗。",
+    `4. 本次润色核心策略：${modePrompt}`,
+  ].join("\n");
+
+  const userPrompt = [
+    `【候选人目标岗位】：${v.title || "通用专业岗位"}`,
+    `【所属模块】：${meta.module || ""}`,
+    meta.name ? `【条目名称】：${meta.name}` : "",
+    meta.role ? `【担任角色】：${meta.role}` : "",
+    meta.tech ? `【相关技术栈/标签】：${meta.tech}` : "",
+    customInst ? `【用户额外定制要求】：${customInst}` : "",
+    "",
+    activeDraft ? `【待润色原稿】：\n${activeDraft}` : "【待润色原稿】：（当前为空，请结合上述条目名称、角色与技术栈直接起草 3 条专业参考要点，数据处用 **[X]%** 占位）",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const errBox = $("#ai-polish-err");
+  errBox.hidden = true;
+  const resTa = $("#ai-result-text");
+  resTa.value = "";
+  $("#res-char-count").textContent = "正在生成...";
+
+  const runBtn = $("#btn-ai-run");
+  activeAbortCtrl = new AbortController();
+  runBtn.textContent = "⏹ 停止生成";
+  $("#btn-polish-replace").disabled = true;
+  $("#btn-polish-keep-both").disabled = true;
+
+  try {
+    const endpoint = resolveChatEndpoint(aiConfig.baseUrl);
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${aiConfig.apiKey}`,
+      },
+      signal: activeAbortCtrl.signal,
+      body: JSON.stringify({
+        model: aiConfig.model,
+        messages: [
+          { role: "system", content: sysPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.55,
+        stream: true,
+      }),
+    });
+
+    if (!resp.ok) {
+      const errBody = await resp.text().catch(() => "");
+      throw new Error(`接口返回 HTTP ${resp.status}：${errBody.slice(0, 160) || resp.statusText}`);
+    }
+
+    const ctype = resp.headers.get("content-type") || "";
+    if (resp.body && ctype.includes("text/event-stream")) {
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let fullText = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(payload);
+            const delta = parsed?.choices?.[0]?.delta?.content || "";
+            if (delta) {
+              fullText += delta;
+              resTa.value = cleanAiOutput(fullText);
+              resTa.scrollTop = resTa.scrollHeight;
+              $("#res-char-count").textContent = countActiveStats(resTa.value);
+            }
+          } catch (_) {}
+        }
+      }
+      resTa.value = cleanAiOutput(fullText);
+    } else {
+      // 兼容不支持 SSE 流式的代理接口
+      const json = await resp.json();
+      const txt = json?.choices?.[0]?.message?.content || "";
+      resTa.value = cleanAiOutput(txt);
+    }
+  } catch (err) {
+    if (err.name !== "AbortError") {
+      errBox.hidden = false;
+      errBox.textContent = `⚠️ 生成失败：${err.message || "请检查接口配置或网络连接"}`;
+    }
+  } finally {
+    activeAbortCtrl = null;
+    runBtn.textContent = "✨ 重新生成";
+    syncPolishActionBtns();
+  }
+}
+
+$("#btn-ai-run").addEventListener("click", runAiPolish);
+
+// 方式 1：直接替换应用（保留此前已手动隐藏的 // 行，同时记录撤销点）
+$("#btn-polish-replace").addEventListener("click", () => {
+  if (!currentPolishSession) return;
+  const polished = $("#ai-result-text").value.trim();
+  if (!polished) return;
+
+  const prevFull = currentPolishSession.getText() || "";
+  const prevHiddenLines = prevFull
+    .split("\n")
+    .filter((l) => l.trim().startsWith("//"));
+
+  const finalVal =
+    currentPolishSession.fieldType === "bullets" && prevHiddenLines.length
+      ? `${polished}\n${prevHiddenLines.join("\n")}`
+      : polished;
+
+  currentPolishSession.applyText(finalVal);
+  updateSaveBadge("已应用 AI 润色");
+  closeAiPolishModal();
+});
+
+// 方式 2：安全采纳并保留原稿（要点模式下将原稿转为 // 隐藏行留在卡片里；段落模式下自动存历史快照！）
+$("#btn-polish-keep-both").addEventListener("click", () => {
+  if (!currentPolishSession) return;
+  const polished = $("#ai-result-text").value.trim();
+  if (!polished) return;
+
+  const prevFull = currentPolishSession.getText() || "";
+  if (currentPolishSession.fieldType === "bullets" && prevFull.trim()) {
+    const commentedOrig = prevFull
+      .split("\n")
+      .filter((l) => l.trim())
+      .map((l) => (l.trim().startsWith("//") ? l : `// ${l.trimStart()}`))
+      .join("\n");
+    currentPolishSession.applyText(`${polished}\n${commentedOrig}`);
+    updateSaveBadge("已采纳（原稿已转隐藏保留）");
+  } else {
+    createSnapshot(`AI润色前原稿保护 · ${currentPolishSession.title}`, true);
+    currentPolishSession.applyText(polished);
+    updateSaveBadge("已采纳（原稿已存快照）");
+  }
+  closeAiPolishModal();
+});
+
 /* ================= 启动初始化 ================= */
 initThemes();
 refreshPhotoUI();
 syncVersionBar();
 syncUndoButtons();
+syncAiStatusBadge();
 refreshAll();
 updateSaveBadge("已自动备份");

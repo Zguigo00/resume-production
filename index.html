@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AutoJianli · 高自由度简历工作台</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -17,10 +17,16 @@
           <h1>简历工作台</h1>
           <p class="hint">不想展示的内容点「隐藏」即可，无需删空文字</p>
         </div>
-        <button type="button" class="save-pill" id="btn-save-status" title="点击打开备份与历史时光机">
-          <span class="save-dot"></span>
-          <span id="save-status-text">已自动备份</span>
-        </button>
+        <div class="brand-pills">
+          <button type="button" class="ai-pill" id="btn-ai-settings" title="配置 AI 大模型接口（Key 仅存本地浏览器）">
+            <span class="ai-dot" id="ai-status-dot"></span>
+            <span id="ai-status-text">✨ AI 设置</span>
+          </button>
+          <button type="button" class="save-pill" id="btn-save-status" title="点击打开备份与历史时光机">
+            <span class="save-dot"></span>
+            <span id="save-status-text">已自动备份</span>
+          </button>
+        </div>
       </div>
 
       <!-- 多版本切换栏 -->
@@ -292,8 +298,143 @@
   </main>
 </div>
 
+<!-- ============ 弹窗 1：AI 大模型接口配置 ============ -->
+<div class="modal-mask" id="ai-config-modal" hidden>
+  <div class="modal-card ai-cfg-card" role="dialog" aria-modal="true" aria-labelledby="ai-cfg-title">
+    <div class="modal-head">
+      <div>
+        <h3 id="ai-cfg-title">✨ AI 大模型接口设置</h3>
+        <p class="modal-sub">支持所有 OpenAI 兼容格式接口；API Key 仅保存在你的浏览器本地，导出简历 JSON 时绝不会携带 Key。</p>
+      </div>
+      <button type="button" class="modal-close" id="btn-ai-cfg-close" title="关闭">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="cfg-presets-wrap">
+        <span class="cfg-label">一键填入主流平台预设：</span>
+        <div class="cfg-presets" id="ai-provider-presets">
+          <button type="button" class="preset-chip" data-provider="deepseek">DeepSeek</button>
+          <button type="button" class="preset-chip" data-provider="qwen">通义千问</button>
+          <button type="button" class="preset-chip" data-provider="kimi">Kimi 月之暗面</button>
+          <button type="button" class="preset-chip" data-provider="silicon">硅基流动</button>
+          <button type="button" class="preset-chip" data-provider="glm">智谱 GLM</button>
+          <button type="button" class="preset-chip" data-provider="openai">OpenAI</button>
+        </div>
+      </div>
+
+      <label class="cfg-field">
+        <span>接口地址 (Base URL)</span>
+        <input type="text" id="ai-base-url" placeholder="如 https://api.deepseek.com/v1">
+      </label>
+
+      <label class="cfg-field">
+        <span>API Key</span>
+        <div class="cfg-pwd-row">
+          <input type="password" id="ai-api-key" placeholder="sk-..." autocomplete="off">
+          <button type="button" class="btn mini" id="btn-toggle-key">显示</button>
+        </div>
+      </label>
+
+      <label class="cfg-field">
+        <span>模型名称 (Model)</span>
+        <input type="text" id="ai-model" placeholder="如 deepseek-chat / qwen-plus / gpt-4o-mini">
+      </label>
+
+      <div class="ai-test-msg" id="ai-test-msg" hidden></div>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn danger-hover" id="btn-ai-clear">清空 Key</button>
+      <div class="modal-foot-right">
+        <button type="button" class="btn" id="btn-ai-test">⚡ 测试连通性</button>
+        <button type="button" class="btn primary" id="btn-ai-save">保存配置</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 弹窗 2：单条经历 AI 润色对比工作台 ============ -->
+<div class="modal-mask" id="ai-polish-modal" hidden>
+  <div class="modal-card ai-polish-card" role="dialog" aria-modal="true" aria-labelledby="ai-polish-title">
+    <div class="modal-head">
+      <div>
+        <h3 id="ai-polish-title">✨ AI 简历经历润色</h3>
+        <p class="modal-sub" id="ai-polish-ctx">结合当前求职意向与技术栈上下文进行针对性润色</p>
+      </div>
+      <div class="modal-head-acts">
+        <button type="button" class="btn mini" id="btn-polish-open-cfg">⚙️ 接口设置</button>
+        <button type="button" class="modal-close" id="btn-polish-close" title="关闭">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <!-- 润色模式选择 -->
+      <div class="polish-modes" id="polish-modes">
+        <button type="button" class="pmode-btn active" data-mode="star">
+          <strong>🎯 STAR 法则重构</strong>
+          <span>突出背景、行动与高价值结果</span>
+        </button>
+        <button type="button" class="pmode-btn" data-mode="quantify">
+          <strong>📊 强化量化指标</strong>
+          <span>挖掘数据成果并自动加粗核心指标</span>
+        </button>
+        <button type="button" class="pmode-btn" data-mode="concise">
+          <strong>✂️ 精简凝练字数</strong>
+          <span>砍掉冗余口水话，适合压缩进单页</span>
+        </button>
+        <button type="button" class="pmode-btn" data-mode="depth">
+          <strong>🚀 拔高专业深度</strong>
+          <span>贴合目标岗位升级技术与架构表述</span>
+        </button>
+        <button type="button" class="pmode-btn" data-mode="grammar">
+          <strong>✍️ 书面语润色纠错</strong>
+          <span>保持原意，统一专业干练的动宾句式</span>
+        </button>
+      </div>
+
+      <!-- 自定义指令与生成触发栏 -->
+      <div class="polish-prompt-bar">
+        <input type="text" id="ai-custom-inst" placeholder="可选补充要求：如「控制在 3 条以内」「突出高并发与组件封装」「语气朴实不浮夸」">
+        <button type="button" class="btn ai-gen-btn" id="btn-ai-run">✨ 开始润色</button>
+      </div>
+
+      <div class="ai-polish-err" id="ai-polish-err" hidden></div>
+
+      <!-- 前后双栏对比与二次编辑区 -->
+      <div class="polish-compare">
+        <div class="compare-col">
+          <div class="compare-head">
+            <span>📄 当前原文（只读对照）</span>
+            <small id="orig-char-count"></small>
+          </div>
+          <textarea id="ai-orig-text" readonly rows="9"></textarea>
+        </div>
+        <div class="compare-col result-col">
+          <div class="compare-head">
+            <span>✨ AI 润色建议（可直接在此微调修改）</span>
+            <small id="res-char-count"></small>
+          </div>
+          <textarea id="ai-result-text" rows="9" placeholder="点击上方「✨ 开始润色」，AI 将在此实时生成润色方案..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn" id="btn-polish-cancel">取消</button>
+      <div class="modal-foot-right">
+        <button type="button" class="btn" id="btn-polish-keep-both" disabled title="将原稿自动转为隐藏行保留在输入框中，同时启用新文案，绝不丢失原句">
+          🛡️ 采纳并保留原稿（原句隐藏）
+        </button>
+        <button type="button" class="btn primary" id="btn-polish-replace" disabled title="用润色结果替换原文（已自动记录撤销点，可随时 Ctrl+Z 退回）">
+          ✅ 直接替换应用
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="vendor/modern-screenshot.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

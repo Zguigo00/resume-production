@@ -1,5 +1,15 @@
 .idea/
+.vscode/
 .DS_Store
 Thumbs.db
 node_modules/
 dist/
+
+# 防止误上传个人简历备份、导出的 PDF 与本地环境变量密钥
+.env
+.env.*
+*备份*.json
+*快照*.json
+AutoJianli-*.json
+*.local.json
+*.pdf
