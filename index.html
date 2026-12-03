@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AutoJianli · 高自由度简历工作台</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 
@@ -56,8 +56,42 @@
 
     <!-- ==================== TAB 1: 内容填写 ==================== -->
     <div class="tab-pane active" id="pane-content">
+      <!-- AI 工具箱 -->
+      <div class="ai-toolbox">
+        <div class="ai-toolbox-title">✨ AI 工具箱</div>
+        <div class="ai-toolbox-btns">
+          <button type="button" class="ai-tool-btn" id="btn-open-jd">
+            <strong>🎯 JD 定制简历</strong>
+            <span>粘贴招聘 JD，生成专属投递版本</span>
+          </button>
+          <button type="button" class="ai-tool-btn" id="btn-open-import">
+            <strong>📄 导入 PDF / 旧简历</strong>
+            <span>上传已有 PDF 简历或粘贴文字，一键填表</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 模块可视化快速导航栏（仿参考图：状态蓝/灰点 + 选中高亮底条 + 虚线添加模块） -->
+      <div class="mod-nav-card" id="mod-nav-card">
+        <div class="mod-nav-head">
+          <span class="mod-nav-tip">点击模块秒切换 · <i class="dot-legend on"></i>蓝点=已展示（点圆点可快速显隐）</span>
+          <button type="button" class="btn-fmt" id="btn-toggle-show-all" title="在「只看当前选中模块」与「展开全部模块」之间切换">展开全部</button>
+        </div>
+        <div class="mod-nav-grid" id="mod-nav-grid"></div>
+        <!-- 内联快速新建/改名条（不依赖浏览器原生 prompt 弹窗） -->
+        <div class="mod-inline-bar" id="mod-inline-bar" hidden>
+          <input type="text" id="mod-inline-input" placeholder="输入模块名称，如：开源贡献 / 科研论文">
+          <select id="mod-inline-type">
+            <option value="entries">经历条目型</option>
+            <option value="list">列表/文本型</option>
+          </select>
+          <button type="button" class="btn primary mini" id="btn-mod-inline-ok">确定</button>
+          <button type="button" class="btn mini" id="btn-mod-inline-cancel">取消</button>
+        </div>
+      </div>
+
       <!-- 基本信息（固定在头部，每个字段均可单独开关显隐） -->
-      <section class="group">
+      <section class="group" id="sec-basics">
         <div class="group-head">
           <h2>基本信息 <small>（点右侧按钮可单独隐藏某项）</small></h2>
         </div>
@@ -83,6 +117,10 @@
           <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="name" title="显示/隐藏姓名"></button>
         </div>
         <div class="field-row">
+          <label><span>性别</span> <input type="text" data-field="profile.gender" placeholder="如：男 / 女（可留空或隐藏）"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="gender" title="显示/隐藏性别"></button>
+        </div>
+        <div class="field-row">
           <label><span>求职意向</span> <input type="text" data-field="title" placeholder="如：高级前端开发工程师（随版本独立）"></label>
           <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="title" title="显示/隐藏求职意向"></button>
         </div>
@@ -103,23 +141,21 @@
           <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="meta" title="显示/隐藏年限与学历"></button>
         </div>
         <div class="field-row">
+          <label><span>实习时长</span> <input type="text" data-field="profile.internDuration" placeholder="如：可实习 6 个月（可留空或隐藏）"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="internDuration" title="显示/隐藏实习时长"></button>
+        </div>
+        <div class="field-row">
+          <label><span>到岗时间</span> <input type="text" data-field="profile.availTime" placeholder="如：随时到岗 / 1周内到岗（可留空或隐藏）"></label>
+          <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="availTime" title="显示/隐藏到岗时间"></button>
+        </div>
+        <div class="field-row">
           <label><span>个人主页</span> <input type="text" data-field="profile.link" placeholder="GitHub / 博客 / 作品集"></label>
           <button type="button" class="btn icon-mini vis-field-btn" data-vis-field="link" title="显示/隐藏个人主页"></button>
         </div>
       </section>
 
-      <!-- 动态模块编辑容器：按当前模块顺序渲染，每个模块和子条目都有独立「显示/隐藏」开关、改名、排序 -->
+      <!-- 动态模块编辑容器：默认只展示当前选中的模块，零滚屏秒定位 -->
       <div id="dynamic-modules-editor"></div>
-
-      <!-- 添加自定义模块 -->
-      <div class="custom-mod-box">
-        <div class="custom-mod-title">+ 新增自定义模块</div>
-        <p class="custom-mod-hint">支持任意命名（如：开源贡献、科研论文、资格证书、自我评价等）</p>
-        <div class="custom-mod-btns">
-          <button type="button" class="btn" id="btn-add-mod-entries">+ 新增「经历条目型」模块</button>
-          <button type="button" class="btn" id="btn-add-mod-list">+ 新增「列表/文本型」模块</button>
-        </div>
-      </div>
     </div>
 
     <!-- ==================== TAB 2: 自由排版 ==================== -->
@@ -142,6 +178,15 @@
         <div class="panel-head">
           <span class="panel-title">高自由度微调（精准控一页纸）</span>
           <button type="button" class="btn mini" id="btn-reset-style">恢复模板默认</button>
+        </div>
+
+        <!-- 一键自动适配一页 -->
+        <div class="fit-box">
+          <div class="fit-text">
+            <strong>📐 一键适配一页</strong>
+            <span id="fit-result-msg">内容超出 A4 一页时，自动微调字号、行距、边距与间距压进单页（可 Ctrl+Z 撤销）</span>
+          </div>
+          <button type="button" class="btn primary" id="btn-auto-fit">自动适配</button>
         </div>
 
         <!-- 主题色自定义 -->
@@ -170,27 +215,27 @@
         <div class="slider-grid">
           <div class="slider-row">
             <div class="slider-head"><span>正文字号</span><em id="val-fontSize">12.8px</em></div>
-            <input type="range" id="rng-fontSize" min="11" max="15" step="0.2">
+            <input type="range" id="rng-fontSize" min="10" max="15" step="0.2">
           </div>
           <div class="slider-row">
             <div class="slider-head"><span>正文行高</span><em id="val-lineHeight">1.64</em></div>
-            <input type="range" id="rng-lineHeight" min="1.35" max="1.95" step="0.03">
+            <input type="range" id="rng-lineHeight" min="1.25" max="1.95" step="0.03">
           </div>
           <div class="slider-row">
             <div class="slider-head"><span>上下页边距</span><em id="val-padY">13mm</em></div>
-            <input type="range" id="rng-padY" min="7" max="22" step="0.5">
+            <input type="range" id="rng-padY" min="6" max="22" step="0.5">
           </div>
           <div class="slider-row">
             <div class="slider-head"><span>左右页边距</span><em id="val-padX">15mm</em></div>
-            <input type="range" id="rng-padX" min="8" max="24" step="0.5">
+            <input type="range" id="rng-padX" min="6" max="24" step="0.5">
           </div>
           <div class="slider-row">
             <div class="slider-head"><span>模块间距</span><em id="val-secGap">13px</em></div>
-            <input type="range" id="rng-secGap" min="6" max="26" step="1">
+            <input type="range" id="rng-secGap" min="4" max="26" step="1">
           </div>
           <div class="slider-row">
             <div class="slider-head"><span>条目间距</span><em id="val-entryGap">9px</em></div>
-            <input type="range" id="rng-entryGap" min="4" max="20" step="1">
+            <input type="range" id="rng-entryGap" min="2" max="20" step="1">
           </div>
           <div class="slider-row full-span" id="side-width-row">
             <div class="slider-head"><span>双栏侧边栏宽度</span><em id="val-sideWidth">68mm</em></div>
@@ -205,7 +250,7 @@
             <span>联系方式图标</span>
           </label>
           <label class="switch-item">
-            <input type="checkbox" id="chk-showEn" checked>
+            <input type="checkbox" id="chk-showEn">
             <span>模块英文副标题</span>
           </label>
           <label class="switch-item">
@@ -275,7 +320,10 @@
       <div class="panel-card">
         <div class="panel-head">
           <span class="panel-title">历史快照时光机（随时回档）</span>
-          <button type="button" class="btn mini" id="btn-create-snap">+ 手动存快照</button>
+        </div>
+        <div class="snap-create-row">
+          <input type="text" id="snap-note-input" placeholder="可选快照备注（如：投字节前）">
+          <button type="button" class="btn primary mini" id="btn-create-snap">+ 立即存快照</button>
         </div>
         <p class="backup-tip">系统会自动记录关键编辑节点；恢复任意旧快照前，也会先把当前状态自动存一份，放心回档。</p>
         <div class="snap-list" id="snap-list"></div>
@@ -289,6 +337,7 @@
       <span class="hud-badge" id="hud-theme">清雅大厂</span>
       <span class="hud-sep">·</span>
       <span class="hud-page" id="hud-page">A4 单页刚好</span>
+      <button type="button" class="hud-fit" id="hud-fit-btn" hidden title="自动微调字号/行距/边距压进一页">📐 一键适配</button>
       <span class="hud-sep">·</span>
       <span class="hud-zoom" id="hud-zoom">100%</span>
     </div>
@@ -433,8 +482,96 @@
   </div>
 </div>
 
+<!-- ============ 弹窗 3：JD 定制简历 ============ -->
+<div class="modal-mask" id="ai-jd-modal" hidden>
+  <div class="modal-card ai-polish-card" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div>
+        <h3>🎯 JD 定制简历</h3>
+        <p class="modal-sub">AI 只会在你<strong>已有内容</strong>里挑选与隐藏，不会编造经历；生成的是一个新版本，原版本保持不动。</p>
+      </div>
+      <button type="button" class="modal-close" id="btn-jd-close" title="关闭">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="cfg-field">
+        <span>粘贴目标岗位的招聘 JD（职责 + 要求）</span>
+        <textarea id="jd-text" class="tool-textarea" rows="8" placeholder="例如：&#10;岗位职责：负责 SaaS 后台前端架构……&#10;任职要求：3 年以上 React / TypeScript 经验，熟悉性能优化……"></textarea>
+      </label>
+      <div class="tool-row">
+        <label class="tool-check"><input type="checkbox" id="jd-set-title" checked> 同时把求职意向改成 AI 建议的岗位名</label>
+        <button type="button" class="btn ai-gen-btn" id="btn-jd-run">🔍 分析匹配度</button>
+      </div>
+      <div class="ai-polish-err" id="jd-err" hidden></div>
+      <div class="jd-result" id="jd-result" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="btn-jd-cancel">取消</button>
+      <div class="modal-foot-right">
+        <input type="text" id="jd-version-name" class="tool-name-input" placeholder="新版本名称（可选）">
+        <button type="button" class="btn primary" id="btn-jd-create" disabled>✅ 生成专属版本</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 弹窗 4：导入已有 PDF / 旧简历 ============ -->
+<div class="modal-mask" id="ai-import-modal" hidden>
+  <div class="modal-card ai-polish-card" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div>
+        <h3>📄 导入已有 PDF / 旧简历</h3>
+        <p class="modal-sub">直接上传已有的 <strong>.pdf</strong> 简历文件（本地离线提取文字，不经过第三方服务器），或直接粘贴文本；导入会生成一个<strong>新版本</strong>，绝不覆盖现有内容。</p>
+      </div>
+      <button type="button" class="modal-close" id="btn-imp-close" title="关闭">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- PDF 拖拽 / 点击上传区 -->
+      <div class="pdf-dropzone" id="pdf-dropzone" tabindex="0" role="button" aria-label="点击或拖拽 PDF 简历文件到此处上传">
+        <input type="file" id="imp-pdf-file" accept=".pdf,application/pdf" hidden>
+        <div class="pdf-dz-icon">📄</div>
+        <div class="pdf-dz-text">
+          <strong>点击选择已有 PDF 简历，或直接拖拽到此处</strong>
+          <span>支持 Word / WPS / LaTeX / 招聘网站导出的文字版 PDF，也支持图片/扫描版 PDF 视觉识图</span>
+        </div>
+        <button type="button" class="btn mini" id="btn-choose-pdf">选择 PDF</button>
+      </div>
+      <div class="pdf-status-bar" id="pdf-extract-status" hidden></div>
+
+      <label class="cfg-field" style="margin-top:10px">
+        <span>提取出的简历内容（可手动微调，或直接粘贴旧简历文字）</span>
+        <textarea id="imp-text" class="tool-textarea" rows="9" placeholder="上传 PDF 后文字会自动提取到这里；也可以直接 Ctrl+V 粘贴旧简历全文……"></textarea>
+      </label>
+
+      <div class="tool-row imp-tool-row">
+        <label class="tool-check">
+          <input type="checkbox" id="imp-fill-profile" checked>
+          同步填入基本信息（空项或默认示例数据将被替换，不覆盖已有真实信息）
+        </label>
+        <div class="imp-parse-btns">
+          <button type="button" class="btn" id="btn-imp-local" title="无需 API Key，在浏览器本地直接按规则拆分为结构化简历">⚡ 本地免 AI 解析</button>
+          <button type="button" class="btn ai-gen-btn" id="btn-imp-vision" hidden title="针对图片/扫描版 PDF，使用支持视觉的多模态大模型直接识图提取">🖼️ AI 识图解析</button>
+          <button type="button" class="btn ai-gen-btn" id="btn-imp-run" title="使用配置的 AI 大模型精准拆分教育/工作/项目/技能等结构">✨ AI 智能解析</button>
+        </div>
+      </div>
+      <div class="ai-polish-err" id="imp-err" hidden></div>
+      <div class="jd-result" id="imp-result" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="btn-imp-cancel">取消</button>
+      <div class="modal-foot-right">
+        <input type="text" id="imp-version-name" class="tool-name-input" placeholder="新版本名称（可选）">
+        <button type="button" class="btn primary" id="btn-imp-apply" disabled>✅ 导入为新版本</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 全局轻提示 Toast 容器 -->
+<div class="toast-host" id="toast-host" aria-live="polite"></div>
+
 <script src="vendor/modern-screenshot.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
-<script src="app.js?v=8"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
